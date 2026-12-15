@@ -8,7 +8,7 @@ const MODELS={
   'claude-haiku-5-5':{n:'Claude Haiku 5.5 : très économique, récit plus simple',in:0.1,out:0.5,cr:0.01,fb:false}};
 const CONDS=['À terre','Agrippé','Assourdi','Aveuglé','Charmé','Effrayé','Empoisonné','Entravé','Épuisé','Étourdi','Inconscient','Invisible','Neutralisé','Paralysé','Pétrifié'];
 const SET_K='dnd-settings',IDX_K='dnd-campaigns';
-let SET={model:'claude-opus-5-5',voice:false,sound:true};
+let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SET_K))||{})}catch(e){}
 if(!MODELS[SET.model])SET.model='claude-opus-5-5';
 const saveSet=()=>{try{localStorage.setItem(SET_K,JSON.stringify(SET))}catch(e){}};
@@ -194,6 +194,22 @@ function speak(t){try{
   const v=speechSynthesis.getVoices().find(v=>/^fr(-|_)FR/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;
   speechSynthesis.speak(u)}catch(e){}}
 
+/* dictée */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBase='',recSaid='';
+function micUI(on){const b=$('#micB');b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);b.textContent=on?'■ Arrêter':'🎤 Dicter';
+  $('#sayT').placeholder=on?'J\'écoute… parlez maintenant.':`Que fait ${C().name} ?`}
+function stopMic(){if(rec){try{rec.stop()}catch(e){}}}
+function abortMic(){if(rec){rec.onresult=null;try{rec.abort()}catch(e){}}}
+function startMic(){if(busy||rec)return;stopSpeak();
+  try{rec=new SR()}catch(e){rec=null;return}
+  rec.lang='fr-FR';rec.interimResults=true;rec.continuous=!SET.autoSend;rec.maxAlternatives=1;
+  recBase=$('#sayT').value.trim();recSaid='';
+  rec.onresult=e=>{let f='',i='';for(const r of e.results)r.isFinal?f+=r[0].transcript:i+=r[0].transcript;recSaid=(f+i).trim();$('#sayT').value=(recBase?recBase+' ':'')+recSaid};
+  rec.onerror=e=>{const m={'not-allowed':'Micro refusé. Autorisez le micro pour ce site dans les réglages du navigateur.','service-not-allowed':'Micro refusé. Autorisez le micro pour ce site dans les réglages du navigateur.','no-speech':'Je n\'ai rien entendu. Touchez « Dicter » et parlez.','audio-capture':'Aucun micro trouvé sur cet appareil.','network':'La dictée a besoin d\'une connexion Internet.'}[e.error];if(e.error!=='aborted')$('#aiNote').textContent=m||'Dictée interrompue. Réessayez.'};
+  rec.onend=()=>{rec=null;micUI(false);if(SET.autoSend&&recSaid&&!busy)send($('#sayT').value)};
+  try{rec.start();micUI(true)}catch(e){rec=null;micUI(false)}}
+if(SR){$('#micB').hidden=false;$('#micB').onclick=()=>rec?stopMic():startMic()}else $('#aTog').hidden=true;
+
 /* jets contre la mort */
 function deathSave(c){
   const r=rollF('1d20');let t;
@@ -340,7 +356,7 @@ function renderFeed(){
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
   }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
-  $('#sayB').disabled=busy;
+  $('#sayB').disabled=busy;$('#micB').disabled=busy;
   renderCombat();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
@@ -353,7 +369,7 @@ $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     delete m.ck;S.story.push({r:'roll',t:txt});save();askGM();}
   if(b.dataset.ch){send(m.ch[+b.dataset.ch])}
 });
-function send(t){t=t.trim();if(!t||busy)return;stopSpeak();if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t,who:C().name});$('#sayT').value='';save();askGM()}
+function send(t){t=t.trim();if(!t||busy)return;stopSpeak();abortMic();if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t,who:C().name});$('#sayT').value='';save();askGM()}
 $('#sayF').addEventListener('submit',e=>{e.preventDefault();send($('#sayT').value)});
 $('#sayT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send($('#sayT').value)}});
 
@@ -621,7 +637,7 @@ function renderCamps(){
   $('#camps').innerHTML=IDX.list.slice().sort((a,b)=>b.at-a.at).map(x=>`<li${x.id===IDX.cur?' class="cur"':''}><span>${esc(x.name||'Partie')}<br><small class="muted">${x.id===IDX.cur?'Partie en cours':new Date(x.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small></span>${x.id===IDX.cur?'':`<button data-load="${esc(x.id)}">Reprendre</button><button class="x" data-delc="${esc(x.id)}" aria-label="Supprimer cette partie">✕</button>`}</li>`).join('');
   $('#useT').textContent=`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
 }
-function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
+function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
 $('#camps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.load){loadCamp(b.dataset.load);$('#setD').close()}
   if(b.dataset.delc){const id=b.dataset.delc;IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
@@ -633,7 +649,7 @@ $('#setB').onclick=()=>openSet();
 $('#setTop').onclick=()=>openSet();
 $('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())}catch(e){}
   S.gm={tone:$('#gTone').value.trim()||'Épique et sombre',diff:$('#gDiff').value,len:$('#gLen').value,avoid:$('#gAvoid').value.trim().slice(0,300),extra:$('#gExtra').value.trim().slice(0,800)};save();
-  SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
+  SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;SET.autoSend=$('#aChk').checked;saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
 $('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!(v.party||v.char)||!v.story)throw 0;newCamp(v);migrate();save();renderAll();renderCamps();$('#setMsg').textContent='Partie importée comme nouvelle partie.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
@@ -679,7 +695,7 @@ updNote();save();
 const GUIDE=[
  ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
  ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
- ['2. Jouer un tour',"Écrivez ce que fait votre héros, ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
+ ['2. Jouer un tour',"Écrivez ce que fait votre héros, dites-le avec « 🎤 Dicter », ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
  ['3. Le groupe et le combat','« + Héros » ajoute un joueur. Touchez un héros en haut pour jouer avec lui. En combat, l’ordre d’initiative et le plateau apparaissent : touchez un pion puis une case pour le déplacer.'],
  ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
 let gi=0;

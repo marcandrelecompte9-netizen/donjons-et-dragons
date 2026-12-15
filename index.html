@@ -35,6 +35,7 @@
   <div id="death" class="card" hidden></div>
   <form class="say" id="sayF">
     <textarea id="sayT" rows="2" placeholder="Que fait votre personnage ?"></textarea>
+    <button type="button" id="micB" aria-pressed="false" hidden>🎤 Dicter</button>
     <button class="pri" id="sayB">Agir</button>
   </form>
   <div class="tools"><span class="muted" id="aiNote">Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.</span>
@@ -165,6 +166,7 @@
   <select id="mSel"></select>
   <label class="tog"><input type="checkbox" id="vChk"> Lire le récit à voix haute</label>
   <label class="tog"><input type="checkbox" id="sChk"> Bruit des dés</label>
+  <label class="tog" id="aTog"><input type="checkbox" id="aChk"> Dictée : envoyer l'action dès que j'ai fini de parler</label>
   <p id="useT" class="muted"></p>
   <h3 style="margin-top:16px">Mes parties</h3>
   <ul class="list camps" id="camps"></ul>
