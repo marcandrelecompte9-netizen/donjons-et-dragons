@@ -1,6 +1,6 @@
 # La Malédiction de Brumecreuse : table de Donjons & Dragons
 
-Une application web pour jouer à Donjons & Dragons (5e) en français, seul, avec un Maître du Jeu IA propulsé par Claude.
+Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou à plusieurs autour du même écran, avec un Maître du Jeu IA propulsé par Claude.
 
 ## Fonctions
 
@@ -8,6 +8,10 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul, ave
 - **Mémoire de campagne** : le Maître du Jeu tient un résumé de toute la partie, pour ne rien oublier dans une longue aventure.
 - **Création de personnage** : « Nouvelle partie » permet de choisir nom, race (Humain, Elfe, Nain, Tieffelin, Drakéide), classe (Guerrier, Magicien, Rôdeur, Roublard, Clerc, Barde) et passé. La fiche de niveau 1 est calculée selon les règles 5e.
 - **Personnage** : fiche modifiable (caractéristiques, compétences avec maîtrise ou expertise, armes et sorts, inventaire, capacités). Touchez un bonus pour lancer le test.
+- **Plusieurs joueurs** : « + Héros » ajoute un joueur au groupe (jusqu'à 6). Touchez un héros en haut pour jouer avec lui. Le Maître du Jeu voit toutes les fiches, s'adresse à chacun et passe la main au héros qui doit agir.
+- **Mode combat** : quand un combat commence, l'application tire l'initiative des héros et affiche l'ordre du tour avec les PV et la CA de chaque héros et ennemi. Le Maître du Jeu joue les ennemis à leur tour.
+- **Emplacements de sorts** : cases à cocher pour Magicien, Clerc, Barde et Rôdeur, selon le niveau. Le Maître du Jeu les coche quand un sort est lancé, et le repos long les rend.
+- **Carte** : carte de Brumecreuse et de ses environs. Le marqueur suit le groupe, les lieux visités s'allument, et un lieu caché apparaît quand on le découvre. Touchez un lieu puis « S'y rendre » pour y aller.
 - **Expérience et niveaux** : barre d'XP, montée de niveau automatique (PV, bonus de maîtrise), repos court (dé de vie) et repos long.
 - **Dés** : d4 à d100, nombre de dés, bonus, avantage ou désavantage, formule libre (`2d6+1d4+3`), historique.
 - **Journal** : quêtes, PNJ, indices et notes. Le Maître du Jeu le complète au fil de la partie.

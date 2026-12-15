@@ -44,17 +44,34 @@ const CLASSES={
   f:"Domaine de la Vie : vos sorts de soin rendent en plus 2 + niveau du sort PV.\nSorts mineurs : Flamme sacrée (JS DEX), Assistance, Lumière.\nSorts de niveau 1 (2 emplacements par repos long) : Soins (1d8 + SAG), Mot de guérison (1d4 + SAG, à distance), Bénédiction, Bouclier de la foi.\nDD des sorts : 8 + maîtrise + SAG."},
  'Barde':{hd:8,p:['cha','dex','con','sag','int','for'],ac:c=>11+mod(c.ab.dex),sk:['Persuasion','Représentation','Tromperie'],w:[['Rapière','dex','1d8'],['Moquerie cruelle (sort)','cha','1d4',1],['Dague','dex','1d4']],it:['Luth','Armure de cuir',"Sac d'artiste",'Costume de scène'],gold:15,
   f:"Inspiration bardique (1d6) : autant de fois que votre modificateur de CHA par repos long, un allié ajoute le dé à un jet.\nSorts mineurs : Moquerie cruelle (JS SAG), Illusion mineure.\nSorts de niveau 1 (2 emplacements par repos long) : Charme-personne, Mot de guérison, Murmures dissonants (3d6), Héroïsme.\nDD des sorts : 8 + maîtrise + CHA."}};
+/* emplacements de sorts : lanceurs complets ; le rôdeur lance comme un lanceur complet de la moitié de son niveau */
+const FULL=[[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
+const CASTER={Magicien:'full',Clerc:'full',Barde:'full','Rôdeur':'half'};
+function slotMax(c){const t=CASTER[c.cls];const l=+c.lvl||1;if(!t)return [];
+  if(t==='full')return FULL[Math.min(20,l)-1];if(l<2)return [];return FULL[Math.ceil(l/2)-1].slice(0,5)}
+const PLACES=[
+ {id:'auberge',n:'Auberge du Crapaud Pendu',x:190,y:250,d:"La seule auberge du village. Grenouille y sert une bière tiède et beaucoup de silence."},
+ {id:'place',n:'Place du village',x:285,y:290,d:"Le puits, le panneau d'affichage et l'avis de recherche pour Élina."},
+ {id:'bourgmestre',n:'Maison du bourgmestre',x:350,y:200,d:"Une grande maison à colombages. Le bourgmestre y attend des nouvelles de sa fille."},
+ {id:'chapelle',n:'Chapelle à la cloche',x:250,y:130,d:"Une chapelle de pierre dont la cloche sonne parfois toute seule, la nuit."},
+ {id:'forge',n:'Forge',x:175,y:370,d:"La forge du village. Le feu y brûle même tard le soir."},
+ {id:'cimetiere',n:'Vieux cimetière',x:105,y:125,d:"Des tombes penchées sous les ifs, au bord du village."},
+ {id:'ponton',n:'Ponton des pêcheurs',x:445,y:335,d:"Des barques amarrées au bord de la rivière lente."},
+ {id:'moulin',n:'Vieux moulin',x:560,y:165,d:"Le moulin abandonné sur la rivière, là où Élina a disparu. Sa roue ne tourne plus."},
+ {id:'marais',n:'Marais de la brume',x:640,y:400,d:"Des roseaux, de l'eau noire et, la nuit, la brume violette."},
+ {id:'tertre',n:'Tertre englouti',x:720,y:500,d:"Une butte de pierres dressées au cœur du marais, à moitié sous l'eau.",hid:1}];
+const placeN=id=>(PLACES.find(p=>p.id===id)||{}).n||'';
 function buildChar(name,race,cls,bg){
   const R=RACES[race]||RACES.Humain,K=CLASSES[cls]||CLASSES.Roublard,arr=[15,14,13,12,10,8],ab={};
   K.p.forEach((k,i)=>ab[k]=arr[i]+((R.b||{})[k]||0));
   const sk={};for(const n of K.sk)sk[n]=1;for(const n of R.sk||[])sk[n]=1;for(const n of K.exp||[])sk[n]=2;
   const c={name:name||'Aventurier',race,cls,lvl:1,xp:0,hd:K.hd,hdLeft:1,bg:bg||'',ab,sk,gold:K.gold,
-    weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),feats:K.f+'\n'+R.t};
+    slotsUsed:[],weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),feats:K.f+'\n'+R.t};
   c.hpMax=c.hp=Math.max(1,K.hd+mod(ab.con));c.ac=K.ac(c);
   return c;
 }
-function fresh(c){c=c||buildChar('Bobafett','Humain','Roublard','Chasseur de primes mercenaire');return{v:2,memory:'',
- char:c,
+function fresh(c){c=c||buildChar('Bobafett','Humain','Roublard','Chasseur de primes mercenaire');return{v:3,memory:'',
+ party:[c],cur:0,combat:{active:false,round:0,enemies:[],init:{}},map:{at:'auberge',seen:['auberge','place']},
  journal:{quest:[{t:"Retrouver Élina, la fille du bourgmestre (500 PO). Vue près du vieux moulin."}],npc:[{t:"Grenouille : l'aubergiste du Crapaud Pendu, très nerveuse"},{t:"L'homme encapuchonné : tatouage d'œil violet, bourse pleine"}],clue:[{t:"La brume violette rend les gens vides ; ils murmurent « Vhaëzrith »"},{t:"Quelqu'un a écrit « N'y allez pas » sous l'avis de recherche"}],notes:''},
  story:[{r:'gm',t:startText(c.name),ch:["Parler à Grenouille","S'asseoir face à l'homme encapuchonné","Sortir voir d'où vient la cloche"]}],
  rolls:[]}}
@@ -62,11 +79,19 @@ function fresh(c){c=c||buildChar('Bobafett','Humain','Roublard','Chasseur de pri
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!S.char)S=fresh();
-function migrate(){const c=S.char;
+function migrate(){
+  if(!S.party){S.party=[S.char];S.cur=0;delete S.char}
+  if(!(S.cur>=0&&S.cur<S.party.length))S.cur=0;
+  if(!S.combat)S.combat={active:false,round:0,enemies:[],init:{}};
+  if(!S.map)S.map={at:'auberge',seen:['auberge','place']};
+  if(S.memory==null)S.memory='';
+  for(const c of S.party)migrateChar(c);
+}
+function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];
   if(c.xp==null)c.xp=XPT[Math.max(0,Math.min(19,(+c.lvl||1)-1))];
   if(!c.hd)c.hd=(CLASSES[c.cls]||{hd:8}).hd;
   if(c.hdLeft==null)c.hdLeft=+c.lvl||1;
-  if(S.memory==null)S.memory='';}
+}
 migrate();
 
 /* ---------- sauvegarde (navigateur) ---------- */
@@ -117,21 +142,27 @@ $('#fF').addEventListener('submit',e=>{e.preventDefault();const f=$('#fI').value
   if(!r){$('#resD').textContent='Formule non reconnue. Exemple : 2d6+3';return}record(f,r)});
 
 /* ---------- fiche ---------- */
-const C=()=>S.char;
-const skB=(name,ab)=>mod(C().ab[ab])+(C().sk[name]||0)*pbOf(C().lvl);
+const C=()=>S.party[S.cur]||S.party[0];
+const heroBy=n=>S.party.find(h=>h.name.toLowerCase()===String(n||'').toLowerCase().trim());
+const skB=(name,ab,c=C())=>mod(c.ab[ab])+(c.sk[name]||0)*pbOf(c.lvl);
 function renderTop(){
-  const c=C();$('#sName').textContent=c.name||'Héros';
-  $('#sHp').textContent=`PV ${c.hp}/${c.hpMax}`;$('#sBar').style.width=Math.max(0,Math.min(100,c.hp/c.hpMax*100))+'%';
-  $('#sAc').textContent=`CA ${c.ac}`;$('#sLvl').textContent=`Niv. ${c.lvl}`;
-  const nx=XPT[Math.min(19,c.lvl)];$('#xpNow').textContent=c.lvl>=20?`${c.xp} XP (maximum)`:`${c.xp} / ${nx} XP`;$('#xpBar').style.width=(c.lvl>=20?100:Math.max(0,Math.min(100,(c.xp-XPT[c.lvl-1])/(nx-XPT[c.lvl-1])*100)))+'%';$('#hdLeft').textContent=`${c.hdLeft} / ${c.lvl} (d${c.hd})`;$('#sGold').textContent=`${c.gold} po`;
+  const c=C();
+  $('#party').innerHTML=S.party.map((h,i)=>`<button class="pc" data-pc="${i}" aria-pressed="${i===S.cur}"><b>${esc(h.name)}</b><small>Niv. ${h.lvl} · PV ${h.hp}/${h.hpMax} · CA ${h.ac}${i===S.cur?` · ${h.gold} po`:''}</small><span class="hpbar"><i style="width:${Math.max(0,Math.min(100,h.hp/h.hpMax*100))}%"></i></span></button>`).join('')+`<button class="pc add" id="addHero" aria-label="Ajouter un héros">+ Héros</button>`;
   $('#hpNow').textContent=c.hp;$('#hpMaxV').textContent=c.hpMax;$('#pb').textContent=sg(pbOf(c.lvl));
+  const nx=XPT[Math.min(19,c.lvl)];$('#xpNow').textContent=c.lvl>=20?`${c.xp} XP (maximum)`:`${c.xp} / ${nx} XP`;$('#xpBar').style.width=(c.lvl>=20?100:Math.max(0,Math.min(100,(c.xp-XPT[c.lvl-1])/(nx-XPT[c.lvl-1])*100)))+'%';$('#hdLeft').textContent=`${c.hdLeft} / ${c.lvl} (d${c.hd})`;
+  $('#sayT').placeholder=`Que fait ${c.name} ?`;
+  $('#rmHero').hidden=S.party.length<2;
 }
+function setCur(i){if(i<0||i>=S.party.length)return;S.cur=i;save();renderSheet();renderFeed()}
+$('#party').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='addHero'){openNew('add');return}setCur(+b.dataset.pc)});
 function renderSheet(){
   const c=C();
   for(const el of document.querySelectorAll('[data-c]'))if(document.activeElement!==el)el.value=c[el.dataset.c]??'';
   $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}"><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button></div>`).join('');
   $('#sks').innerHTML=SK.map(([n,a])=>`<select data-sk="${esc(n)}" aria-label="Maîtrise ${esc(n)}"><option value="0"${!c.sk[n]?' selected':''}>–</option><option value="1"${c.sk[n]==1?' selected':''}>Maîtrise</option><option value="2"${c.sk[n]==2?' selected':''}>Expertise</option></select><span>${esc(n)} <span class="muted">${AB.find(x=>x[0]===a)[2]}</span></span><button data-rsk="${esc(n)}">${sg(skB(n,a))}</button>`).join('');
   $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><b>${esc(w.n)}</b><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
+  const sm=slotMax(c);$('#slotsCard').hidden=!sm.length;
+  $('#slots').innerHTML=sm.map((n,l)=>`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`).join('');
   $('#items').innerHTML=c.items.map((t,i)=>`<li><span>${esc(t)}</span><button class="x" data-it="${i}" aria-label="Retirer">✕</button></li>`).join('');
   renderTop();
 }
@@ -140,6 +171,7 @@ $('#sheet').addEventListener('input',e=>{const el=e.target;
     if(k==='hpMax')C().hp=Math.min(C().hp,C().hpMax);save();renderTop();}
   if(el.dataset.ab){C().ab[el.dataset.ab]=+el.value||10;save();clearTimeout(el._t);el._t=setTimeout(()=>{if(document.activeElement!==el)renderSheet()},600)}});
 $('#sheet').addEventListener('change',e=>{const el=e.target;
+  if(el.dataset.sl){const[l]=el.dataset.sl.split(':').map(Number);const c=C();const n=slotMax(c)[l];c.slotsUsed[l]=Math.max(0,Math.min(n,(c.slotsUsed[l]||0)+(el.checked?1:-1)));save();renderSheet();return}
   if(el.dataset.sk){C().sk[el.dataset.sk]=+el.value;save();renderSheet()}
   if(el.dataset.ab)renderSheet();});
 function toDice(r){go('dice');}
@@ -150,18 +182,19 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.dataset.wdg){const w=c.weapons[+b.dataset.wdg];const r=rollF(w.d+(w.s?'':sg(mod(c.ab[w.a]))));if(r){record('Dégâts : '+w.n,r);go('dice')}}
   if(b.dataset.it){c.items.splice(+b.dataset.it,1);save();renderSheet()}
 });
-function gainXp(n,fx){
-  const c=C();c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
+function gainXp(n,fx,c=C()){
+ c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
   while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con));c.hpMax+=g;c.hp+=g;c.hdLeft++;
     fx.push({t:`Niveau ${c.lvl} ! +${g} PV max`,c:'pos'});}
 }
 function note(t){S.story.push({r:'note',t});save();renderFeed()}
 $('#srB').onclick=()=>{const c=C();if(c.hdLeft<1){$('#restMsg').textContent="Plus de dés de vie : il faut un repos long.";return}
   const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(0,r.tot),b=c.hp;c.hp=Math.min(c.hpMax,c.hp+g);c.hdLeft--;
-  record('Repos court (dé de vie)',r);go('sheet');$('#restMsg').textContent=`Repos court : +${c.hp-b} PV.`;
+  record('Repos court (dé de vie)',r);go('sheet');$('#restMsg').textContent=`Repos court : +${c.hp-b} PV.`;renderSheet();
   note(`Repos court d'une heure : ${c.name} dépense un dé de vie et récupère ${c.hp-b} PV (${c.hp}/${c.hpMax}).`);renderTop()};
-$('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
-  note(`Repos long de huit heures : ${c.name} récupère tous ses PV (${c.hp}/${c.hpMax}), ses dés de vie et ses emplacements de sorts.`);renderTop()};
+$('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;c.slotsUsed=[];save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
+  note(`Repos long de huit heures : ${c.name} récupère tous ses PV (${c.hp}/${c.hpMax}), ses dés de vie et ses emplacements de sorts.`);renderSheet()};
+$('#rmHero').onclick=()=>{if(S.party.length<2)return;const c=C();ask(`Retirer ${c.name} du groupe ?`,'Sa fiche sera supprimée. Le reste de la partie ne change pas.',()=>{S.party.splice(S.cur,1);S.cur=0;note(`${c.name} quitte le groupe.`);renderSheet()})};
 $('#dmgB').onclick=()=>{C().hp=Math.max(0,C().hp-(+$('#hpAmt').value||0));save();renderTop()};
 $('#healB').onclick=()=>{C().hp=Math.min(C().hpMax,C().hp+(+$('#hpAmt').value||0));save();renderTop()};
 $('#wAdd').onclick=()=>{const n=$('#wN').value.trim(),dd=$('#wD').value.trim()||'1d6';if(!n)return;
@@ -187,42 +220,44 @@ const getKey=()=>{try{return localStorage.getItem(KEY_K)||''}catch(e){return ''}
 function renderFeed(){
   const last=S.story.length-1;
   $('#feed').innerHTML=S.story.map((m,i)=>{
-    if(m.r==='me')return`<div class="me">${esc(m.t)}</div>`;
+    if(m.r==='me')return`<div class="me">${m.who&&S.party.length>1?`<b>${esc(m.who)} : </b>`:''}${esc(m.t)}</div>`;
     if(m.r==='roll')return`<div class="roll">🎲 ${esc(m.t)}</div>`;
     if(m.r==='note')return`<div class="roll note">${esc(m.t)}</div>`;
     let h=`<div class="gm"><div class="who">Maître du Jeu</div>${md(m.t)}`;
     if(m.fx&&m.fx.length)h+=`<div class="fx">${m.fx.map(f=>`<span class="${f.c||''}">${esc(f.t)}</span>`).join('')}</div>`;
-    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">Lancer les dés</button></div>`;
+    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé${m.ck.who?` à <b>${esc(m.ck.who)}</b>`:''} : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">Lancer les dés</button></div>`;
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
   }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
   $('#sayB').disabled=busy;
+  renderCombat();
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const m=S.story[S.story.length-1];
   if(b.dataset.ck){const ck=m.ck,adv=/1d20/.test(ck.dice||'1d20')?advMode:0;
     const r=rollF((ck.dice||'1d20')+sg(+ck.bonus||0),adv)||rollF('1d20'+sg(+ck.bonus||0),adv);
-    record(ck.label,r);
-    const txt=`${ck.label} : ${r.det} = ${r.tot}`+(r.nat===20?' (réussite critique !)':r.nat===1?' (échec critique !)':'');
+    record((ck.who?ck.who+' : ':'')+ck.label,r);
+    const txt=`${ck.who?ck.who+' : ':''}${ck.label} : ${r.det} = ${r.tot}`+(r.nat===20?' (réussite critique !)':r.nat===1?' (échec critique !)':'');
     delete m.ck;S.story.push({r:'roll',t:txt});save();askGM();}
   if(b.dataset.ch){send(m.ch[+b.dataset.ch])}
 });
-function send(t){t=t.trim();if(!t||busy)return;if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t});$('#sayT').value='';save();askGM()}
+function send(t){t=t.trim();if(!t||busy)return;if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t,who:C().name});$('#sayT').value='';save();askGM()}
 $('#sayF').addEventListener('submit',e=>{e.preventDefault();send($('#sayT').value)});
 $('#sayT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send($('#sayT').value)}});
 
-function sheetText(){
-  const c=C(),pb=pbOf(c.lvl);
+function sheetText(c){
+  const pb=pbOf(c.lvl),sm=slotMax(c);
   return `${c.name}, ${c.race} ${c.cls} niveau ${c.lvl} (${c.xp} XP), dés de vie restants ${c.hdLeft} d${c.hd}. Passé : ${c.bg}. PV ${c.hp}/${c.hpMax}, CA ${c.ac}, ${c.gold} po, bonus de maîtrise ${sg(pb)}.
 Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).join(', ')}.
-Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
+Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a,c))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
 Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))})`).join(', ')}.
 Inventaire : ${c.items.join(' ; ')}.
-Capacités : ${c.feats.replace(/\n/g,' ')}`;
+Capacités : ${c.feats.replace(/\n/g,' ')}${sm.length?`
+Emplacements de sorts restants : ${sm.map((n,l)=>`niv. ${l+1} ${n-Math.min(n,c.slotsUsed[l]||0)}/${n}`).join(', ')}.`:''}`;
 }
 function prompt(){
   const j=S.journal;
   const hist=S.story.slice(-24).map(m=>(m.r==='gm'?'MJ : ':m.r==='roll'?'JET DU JOUEUR : ':m.r==='note'?'ÉVÉNEMENT : ':'JOUEUR : ')+m.t).join('\n\n');
-  return {system:`Tu es le Maître du Jeu d'une partie de Donjons & Dragons 5e, en français, pour un seul joueur. Tu tutoies le joueur.
+  return {system:`Tu es le Maître du Jeu d'une partie de Donjons & Dragons 5e, en français, pour un groupe de 1 à 6 héros, chacun joué par un joueur assis à la même table. Tu tutoies le héros à qui tu parles. Quand le groupe compte plusieurs héros, donne à chacun sa place dans la scène.
 
 CAMPAGNE « La Malédiction de Brumecreuse » : depuis trois lunes, une brume violette sort la nuit des marais autour du village de Brumecreuse. Ceux qui y entrent reviennent vides et murmurent « Vhaëzrith ». Élina, fille du bourgmestre, a disparu près du vieux moulin (récompense 500 PO).
 SECRET DU MJ (à révéler peu à peu, par indices) : Vhaëzrith est un ancien dragon de brume endormi sous les marais. Le Culte de l'Œil Violet (tatouage d'œil violet) enlève des villageois pour voler leurs souvenirs et réveiller le dragon ; Élina est retenue dans les caves inondées sous le vieux moulin pour le rituel de la prochaine nouvelle lune. Grenouille l'aubergiste sait des choses mais a peur : son fils est l'un des « vides ». Fais avancer l'histoire en trois actes (enquête au village, marais et moulin, confrontation avec le culte puis réveil du dragon) avec des choix qui comptent.
@@ -232,14 +267,23 @@ RÈGLES DE MJ :
 - Si l'action du joueur est incertaine (discrétion, vol, persuasion, attaque, perception…), raconte seulement la tentative et demande un jet dans "check" ; ne raconte PAS le résultat. Utilise le bonus exact de la fiche. Pour une attaque, demande d'abord le jet d'attaque (DD = CA de l'ennemi), puis, si elle touche, un jet de dégâts ("dice" comme "1d8+1d6" si attaque sournoise, "dc": 0).
 - Si le dernier message est un JET DU JOUEUR, raconte la conséquence (réussite si total ≥ DD ; 20 naturel = critique).
 - Tu lances toi-même les dés des ennemis et les annonces dans le récit (ex. « Le cultiste attaque : 16 contre ta CA 14, touché, 5 dégâts »). Combat dangereux mais juste ; à 0 PV le héros tombe inconscient.
-- Reporte les effets dans les champs : "hp" (variation des PV, négative pour des dégâts), "gold" (variation d'or), objets gagnés ou perdus, nouveaux PNJ, indices et quêtes (seulement les nouveautés, pas ce qui est déjà au journal).
+- Reporte dans "npcs", "clues" et "quests" seulement les nouveautés, pas ce qui est déjà au journal.
 - "choices" : 3 actions courtes que le joueur pourrait tenter (vide si un jet est demandé).
-- "xp" : points d'expérience gagnés ce tour (0 le plus souvent). Donne l'XP des monstres vaincus selon les règles 5e (ex. gobelin 50, cultiste 25, bandit 25, loup 50, goule 200), et 50 à 300 XP pour une étape importante de l'enquête ou une belle idée. Paliers : niveau 2 à 300 XP, niveau 3 à 900, niveau 4 à 2 700, niveau 5 à 6 500.
+- XP (dans "heroes") : 0 le plus souvent. Donne l'XP des monstres vaincus selon les règles 5e (ex. gobelin 50, cultiste 25, bandit 25, loup 50, goule 200), et 50 à 300 XP pour une étape importante de l'enquête ou une belle idée. Paliers : niveau 2 à 300 XP, niveau 3 à 900, niveau 4 à 2 700, niveau 5 à 6 500.
 - "memory" : réécris à chaque tour la mémoire de campagne complète, en 15 lignes courtes au plus : faits importants, décisions du joueur, promesses, alliés et ennemis, lieux visités, objectif en cours et où se trouve le héros. Garde ce qui compte de l'ancienne mémoire, car l'histoire récente qu'on t'envoie est limitée aux derniers échanges.
 - "check" : mets "needed" à true seulement quand tu demandes un jet ; sinon false, avec label "", dice "1d20", bonus 0 et dc 0. "dc" vaut 0 quand il n'y a pas de DD (jet de dégâts).
+- "heroes" : une entrée par héros touché ce tour, avec son nom exact, "hp" (variation des PV, négative pour des dégâts), "gold", "xp", objets gagnés ou perdus et "slots_used" (niveau de chaque emplacement de sort dépensé, ex. [1]). Ignore les héros que rien ne touche. L'XP d'un combat ou d'une étape se partage entre les héros présents.
+- "check" : remplis "who" avec le nom du héros qui doit lancer, et utilise SON bonus.
+- "next" : nom du héros qui doit agir maintenant (en combat, celui dont c'est le tour). Termine la narration en t'adressant à lui.
+- "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
+- "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
-  user:`FICHE DU JOUEUR :
-${sheetText()}
+  user:`GROUPE (${S.party.length} héros). Héros qui vient d'agir : ${C().name}.
+${S.party.map(h=>'— '+sheetText(h)).join('\n\n')}
+
+LIEUX (id : nom) : ${PLACES.map(p=>p.id+' : '+p.n).join(' ; ')}. Lieu actuel : ${S.map.at}.
+
+${combatText()}
 
 MÉMOIRE DE CAMPAGNE (tenue par toi) :
 ${S.memory||'(début de la partie)'}
@@ -251,28 +295,91 @@ ${hist}
 
 Réponds en tant que Maître du Jeu à la dernière entrée de l'histoire.`};
 }
+function heroFx(c,h,fx){
+  const tag=S.party.length>1?c.name+' : ':'';const n0=fx.length;
+  const hp=Math.round(+h.hp||0);if(hp){const b=c.hp;c.hp=Math.max(0,Math.min(c.hpMax,c.hp+hp));fx.push({t:`${tag}${sg(c.hp-b)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0)fx.push({t:`${tag}inconscient !`,c:'neg'})}
+  const g=Math.round(+h.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${tag}${sg(g)} po`,c:g<0?'neg':'pos'})}
+  for(const it of [].concat(h.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:`${tag}objet : ${it}`,c:'pos'})}
+  for(const it of [].concat(h.items_remove||[]))if(typeof it==='string'&&it){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:`${tag}perdu : ${c.items[i]}`,c:'neg'});c.items.splice(i,1)}}
+  const sm=slotMax(c);for(const l of [].concat(h.slots_used||[])){const k=Math.round(+l)-1;if(k>=0&&k<sm.length&&(c.slotsUsed[k]||0)<sm[k]){c.slotsUsed[k]=(c.slotsUsed[k]||0)+1;fx.push({t:`${tag}sort de niveau ${k+1}`})}}
+  const xfx=[];gainXp(Math.max(0,Math.min(5000,Math.round(+h.xp||0))),xfx,c);for(const f of xfx)fx.push({t:tag+f.t,c:f.c});
+}
 function applyFx(o){
-  const c=C(),fx=[];
-  const hp=Math.round(+o.hp||0);if(hp){const b=c.hp;c.hp=Math.max(0,Math.min(c.hpMax,c.hp+hp));fx.push({t:`${sg(c.hp-b)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0)fx.push({t:'Inconscient !',c:'neg'})}
-  const g=Math.round(+o.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${sg(g)} po`,c:g<0?'neg':'pos'})}
-  for(const it of [].concat(o.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:'Objet : '+it,c:'pos'})}
-  for(const it of [].concat(o.items_remove||[]))if(typeof it==='string'){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:'Perdu : '+c.items[i],c:'neg'});c.items.splice(i,1)}}
+  const fx=[];
+  for(const h of [].concat(o.heroes||[])){const c=heroBy(h&&h.name)||(S.party.length===1?S.party[0]:null);if(c)heroFx(c,h,fx)}
   for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t});fx.push({t:'Nouveau PNJ : '+n.name})}}
   for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl});fx.push({t:'Nouvel indice'})}
   for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{S.journal.quest.push({t:q.title,d:!!q.done});fx.push({t:'Nouvelle quête'})}}
-  gainXp(Math.max(0,Math.min(5000,Math.round(+o.xp||0))),fx);
   if(typeof o.memory==='string'&&o.memory.trim())S.memory=o.memory.trim().slice(0,4000);
   return fx;
 }
+/* ---------- combat ---------- */
+function updateCombat(cb){
+  const was=S.combat.active;
+  if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
+  S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
+  S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0)}));
+  const roll=[];for(const h of S.party)if(S.combat.init[h.name]==null){const r=rollF('1d20'+sg(mod(h.ab.dex)));S.combat.init[h.name]=r.tot;roll.push(`${h.name} ${r.tot}`)}
+  if(roll.length)S.story.push({r:'roll',t:'Initiative : '+roll.join(', ')});
+}
+function order(){
+  return [...S.party.map(h=>({n:h.name,hp:h.hp,hpMax:h.hpMax,ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex)})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0}))]
+    .sort((a,b)=>b.init-a.init||b.dex-a.dex);
+}
+function combatText(){
+  if(!S.combat.active)return 'COMBAT : aucun en cours.';
+  return `COMBAT EN COURS, round ${S.combat.round}. Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.hero?', héros':''})`).join(' → ')}.`;
+}
+function renderCombat(){
+  const el=$('#cbt');if(!S.combat.active){el.hidden=true;return}
+  el.hidden=false;
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Combat · round ${S.combat.round}</h3><button id="endCbt">Fin du combat</button></div><ol class="ini">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}</small></span><span class="hpbar"><i style="width:${Math.max(0,Math.min(100,x.hp/x.hpMax*100))}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></li>`).join('')}</ol>`;
+}
+$('#cbt').addEventListener('click',e=>{if(e.target.id!=='endCbt'||busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme. Le Maître du Jeu en sera informé.',()=>{updateCombat(null);save();renderFeed()})});
+
+/* ---------- carte ---------- */
+function renderMap(){
+  const at=S.map.at,seen=S.map.seen;
+  const P=PLACES.filter(p=>!p.hid||seen.includes(p.id));
+  const roads=[['place','auberge'],['place','bourgmestre'],['place','forge'],['place','chapelle'],['chapelle','cimetiere'],['place','ponton'],['ponton','moulin'],['ponton','marais'],['marais','tertre']];
+  const pt=id=>PLACES.find(p=>p.id===id);
+  const icon=p=>p.id==='moulin'?`<g transform="translate(${p.x},${p.y})"><rect x="-13" y="-6" width="26" height="22" class="bld"/><path d="M-16 -6 0 -20 16 -6Z" class="roof"/><g class="wheel"><circle cx="20" cy="8" r="12"/><path d="M20 -4V20M8 8H32"/></g></g>`
+    :p.id==='chapelle'?`<g transform="translate(${p.x},${p.y})"><rect x="-12" y="-4" width="24" height="20" class="bld"/><path d="M-15 -4 0 -18 15 -4Z" class="roof"/><rect x="-4" y="-34" width="8" height="16" class="bld"/><path d="M-4 -34H4L0 -42Z" class="roof"/></g>`
+    :p.id==='cimetiere'?`<g transform="translate(${p.x},${p.y})" class="tomb"><path d="M-14 12V0a5 5 0 0 1 10 0V12ZM2 12V-3a5 5 0 0 1 10 0V12Z"/><path d="M-9 4h0M7 1h0"/></g>`
+    :p.id==='marais'?`<g transform="translate(${p.x},${p.y})" class="reed"><path d="M-16 10V-8M-10 10V-14M-4 10V-6M8 10V-12M14 10V-4"/></g>`
+    :p.id==='tertre'?`<g transform="translate(${p.x},${p.y})" class="stone"><path d="M-14 10V-6l4-4 4 4V10ZM-2 10V-14l5-4 5 4V10ZM12 10V-4l3-3 3 3V10Z"/></g>`
+    :p.id==='ponton'?`<g transform="translate(${p.x},${p.y})"><path d="M-6 -4H22V4H-6Z" class="bld"/><path d="M0 4V12M10 4V12M18 4V12" class="post"/></g>`
+    :p.id==='place'?`<g transform="translate(${p.x},${p.y})"><circle r="9" class="bld"/><circle r="4" class="water"/></g>`
+    :`<g transform="translate(${p.x},${p.y})"><rect x="-14" y="-4" width="28" height="20" class="bld"/><path d="M-17 -4 0 -18 17 -4Z" class="roof"/>${p.id==='forge'?'<path d="M8 -14v-8h5v12" class="bld"/>':''}</g>`;
+  $('#map').innerHTML=`<svg viewBox="0 0 800 560" role="img" aria-label="Carte de Brumecreuse et de ses environs">
+  <rect width="800" height="560" class="land"/>
+  <path d="M560 300C600 330 660 320 720 340S800 400 800 420V560H500C520 500 540 460 520 420S520 330 560 300Z" class="marsh"/>
+  <g class="mist"><ellipse cx="650" cy="420" rx="120" ry="40"/><ellipse cx="720" cy="490" rx="90" ry="34"/><ellipse cx="600" cy="480" rx="80" ry="26"/></g>
+  <path d="M500 0C480 90 580 150 545 250S430 380 470 460 560 520 540 560" class="river"/>
+  <g class="trees">${[[60,60],[90,40],[40,200],[70,420],[110,480],[330,470],[380,90],[420,40],[680,90],[740,150],[700,230],[60,300]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="16"/>`).join('')}</g>
+  <g class="road">${roads.filter(([a,b])=>P.includes(pt(a))&&P.includes(pt(b))).map(([a,b])=>{const A=pt(a),B=pt(b);return`<path d="M${A.x} ${A.y+12}Q${(A.x+B.x)/2+20} ${(A.y+B.y)/2+20} ${B.x} ${B.y+12}"/>`}).join('')}</g>
+  ${P.map(p=>`<g class="pl${seen.includes(p.id)?' seen':''}${p.id===at?' here':''}" data-pl="${p.id}" tabindex="0" role="button" aria-label="${esc(p.n)}">${p.id===at?`<circle cx="${p.x}" cy="${p.y+4}" r="34" class="ring"/>`:''}${icon(p)}<text x="${p.x}" y="${p.y+38}" text-anchor="middle">${esc(p.n)}</text></g>`).join('')}
+  <text x="24" y="540" class="ttl">Brumecreuse</text>
+  </svg>`;
+  const cur=PLACES.find(p=>p.id===at);showPlace(cur?cur.id:'auberge');
+}
+function showPlace(id){const p=PLACES.find(x=>x.id===id);if(!p)return;
+  $('#plN').textContent=p.n+(p.id===S.map.at?' · vous êtes ici':'');$('#plD').textContent=S.map.seen.includes(p.id)?p.d:"Vous n'y êtes pas encore allé.";
+  $('#goPl').hidden=p.id===S.map.at;$('#goPl').dataset.pl=p.id}
+$('#map').addEventListener('click',e=>{const g=e.target.closest('[data-pl]');if(g)showPlace(g.dataset.pl)});
+$('#map').addEventListener('keydown',e=>{const g=e.target.closest('[data-pl]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showPlace(g.dataset.pl)}});
+$('#goPl').onclick=()=>{const p=PLACES.find(x=>x.id===$('#goPl').dataset.pl);if(!p)return;$('#sayT').value=`Je me rends à : ${p.n}.`;go('adv');$('#sayT').focus()};
+
 const str={type:'string'},int={type:'integer'};
 const obj=(props)=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false});
 const SCHEMA=obj({
   narration:str,
   memory:str,
-  xp:int,
-  check:obj({needed:{type:'boolean'},label:str,dice:str,bonus:int,dc:int}),
-  hp:int,gold:int,
-  items_add:{type:'array',items:str},items_remove:{type:'array',items:str},
+  check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
+  heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},slots_used:{type:'array',items:int}})},
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int})}}),
+  location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
+  next:str,
   npcs:{type:'array',items:obj({name:str,note:str})},
   clues:{type:'array',items:str},
   quests:{type:'array',items:obj({title:str,done:{type:'boolean'}})},
@@ -327,10 +434,13 @@ async function askGM(){
   busy=false;
   if(o&&typeof o==='object'&&o.narration){
     const c=o.check;
-    const ck=c&&c.needed&&c.label?{label:String(c.label),dice:rollF(c.dice||'1d20')?String(c.dice||'1d20'):'1d20',bonus:Math.round(+c.bonus||0),dc:c.dc>0?Math.round(+c.dc):null}:null;
+    const ck=c&&c.needed&&c.label?{who:heroBy(c.who)?heroBy(c.who).name:'',label:String(c.label),dice:rollF(c.dice||'1d20')?String(c.dice||'1d20'):'1d20',bonus:Math.round(+c.bonus||0),dc:c.dc>0?Math.round(+c.dc):null}:null;
     const fx=applyFx(o);
+    if(o.location&&o.location!=='autre'&&placeN(o.location)){if(o.location!==S.map.at&&!S.map.seen.includes(o.location))fx.push({t:'Nouveau lieu : '+placeN(o.location)});S.map.at=o.location;if(!S.map.seen.includes(o.location))S.map.seen.push(o.location)}
+    updateCombat(o.combat);
     S.story.push({r:'gm',t:String(o.narration),fx,ck,ch:ck?[]:[].concat(o.choices||[]).filter(x=>typeof x==='string').slice(0,4)});
-    save();renderSheet();renderJ();
+    const nx=ck&&ck.who?heroBy(ck.who):heroBy(o.next);if(nx)S.cur=S.party.indexOf(nx);
+    save();renderSheet();renderJ();renderMap();
   }else{$('#aiNote').textContent=(err||'Réponse illisible du Maître du Jeu.')+' Touchez « Relancer » pour réessayer.';showRetry(true)}
   renderFeed();
   const g=document.querySelectorAll('#feed .gm');if(g.length)g[g.length-1].scrollIntoView({block:'start',behavior:'smooth'});
@@ -343,7 +453,7 @@ $('#setB').onclick=()=>openSet();
 $('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())}catch(e){}$('#setD').close();updNote()};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
 $('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-$('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!v.char||!v.story)throw 0;S=v;save();renderAll();$('#setMsg').textContent='Partie importée.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
+$('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!(v.party||v.char)||!v.story)throw 0;S=v;migrate();save();renderAll();$('#setMsg').textContent='Partie importée.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
 function updNote(){$('#aiNote').textContent=getKey()?'Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.':'Ajoutez votre clé API Claude dans les Réglages pour jouer avec le Maître du Jeu.'}
 
 /* annuler / nouvelle partie */
@@ -356,9 +466,19 @@ $('#nC').innerHTML=Object.keys(CLASSES).map(r=>`<option>${r}</option>`).join('')
 function preview(){const c=buildChar($('#nN').value.trim(),$('#nR').value,$('#nC').value,'');
   $('#nP').textContent=`PV ${c.hpMax} · CA ${c.ac} · `+AB.map(([k,,a])=>`${a} ${c.ab[k]}`).join(' · ')}
 $('#newD').addEventListener('input',preview);$('#newD').addEventListener('change',preview);
-$('#newB').onclick=()=>{if(busy)return;$('#nN').value='';$('#nB').value='';$('#nR').value=C().race in RACES?C().race:'Humain';$('#nC').value=C().cls in CLASSES?C().cls:'Roublard';preview();$('#newD').showModal()};
+let newMode='new';
+function openNew(mode){if(busy)return;newMode=mode;$('#nN').value='';$('#nB').value='';$('#nR').value='Humain';$('#nC').value='Guerrier';
+  $('#newT').textContent=mode==='add'?'Ajouter un héros':'Nouvelle partie';
+  $('#newP').textContent=mode==='add'?'Un nouveau joueur rejoint la table. Son héros arrive au niveau du groupe et entre dans l\'histoire au prochain tour.':'Créez le premier héros. L\'histoire, le journal et la mémoire du Maître du Jeu repartent de zéro, à l\'auberge du Crapaud Pendu. Vous pourrez ajouter d\'autres joueurs avec « + Héros ».';
+  $('#nOk').textContent=mode==='add'?'Ajouter au groupe':"Commencer l'aventure";preview();$('#newD').showModal()}
+$('#newB').onclick=()=>openNew('new');
 $('#nNo').onclick=()=>$('#newD').close();
 $('#nOk').onclick=()=>{const name=$('#nN').value.trim()||'Aventurier';
+  if(newMode==='add'){let nm=name,k=2;while(heroBy(nm))nm=name+' '+k++;
+    const c=buildChar(nm,$('#nR').value,$('#nC').value,$('#nB').value.trim());
+    const lvl=Math.max(...S.party.map(h=>h.lvl));const fx=[];if(lvl>1)gainXp(XPT[lvl-1],fx,c);c.hp=c.hpMax;c.hdLeft=c.lvl;
+    S.party.push(c);S.cur=S.party.length-1;S.story.push({r:'note',t:`${c.name} (${c.race} ${c.cls}, niveau ${c.lvl}) rejoint le groupe.${c.bg?' Passé : '+c.bg+'.':''}`});
+    save();$('#newD').close();renderAll();return}
   S=fresh(buildChar(name,$('#nR').value,$('#nC').value,$('#nB').value.trim()));save();$('#newD').close();showRetry(false);renderAll();go('adv');window.scrollTo(0,0)};
 
 /* onglets */
@@ -366,7 +486,7 @@ function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttri
   for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
-function renderAll(){renderSheet();renderJ();renderHist();renderFeed()}
+function renderAll(){renderSheet();renderJ();renderHist();renderFeed();renderMap()}
 renderAll();
 
 updNote();save();

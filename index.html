@@ -17,18 +17,20 @@
 <header>
   <div class="hd">
     <div><h1>La Malédiction de Brumecreuse</h1><div class="sub">Table de Donjons & Dragons · <span id="sync">Chargement…</span></div></div>
-    <div class="stat"><b id="sName">Bobafett</b><span id="sLvl"></span><span id="sHp"></span><div class="hpbar"><i id="sBar"></i></div><span id="sAc"></span><span id="sGold"></span></div>
   </div>
+  <div class="party" id="party" aria-label="Héros du groupe"></div>
   <nav role="tablist">
     <button role="tab" data-t="adv" aria-selected="true">Aventure</button>
     <button role="tab" data-t="sheet">Personnage</button>
     <button role="tab" data-t="dice">Dés</button>
     <button role="tab" data-t="jour">Journal</button>
+    <button role="tab" data-t="carte">Carte</button>
   </nav>
 </header>
 <main>
 <section id="adv">
   <div id="feed" aria-live="polite"></div>
+  <div id="cbt" class="card" hidden></div>
   <form class="say" id="sayF">
     <textarea id="sayT" rows="2" placeholder="Que fait votre personnage ?"></textarea>
     <button class="pri" id="sayB">Agir</button>
@@ -48,6 +50,7 @@
         <div><label for="cLvl">Niveau</label><input id="cLvl" type="number" min="1" max="20" data-c="lvl"></div>
         <div style="grid-column:1/-1"><label for="cBg">Passé</label><input id="cBg" data-c="bg"></div>
       </div>
+      <button id="rmHero" style="margin-top:12px" hidden>Retirer ce héros du groupe</button>
     </div>
     <div class="card">
       <h2>Combat</h2>
@@ -81,6 +84,11 @@
       <div class="row" style="margin-bottom:10px"><span class="lab">Pièces d'or</span><input id="cGold" type="number" min="0" data-c="gold" style="width:110px"></div>
       <ul class="list" id="items"></ul>
       <form class="row" id="itF"><input id="itI" placeholder="Nouvel objet" style="flex:1"><button>Ajouter</button></form>
+    </div>
+    <div class="card" id="slotsCard" hidden>
+      <h2>Emplacements de sorts</h2>
+      <p class="muted" style="margin-top:-6px">Cochez un emplacement quand vous lancez un sort. Le repos long les rend tous.</p>
+      <div id="slots"></div>
     </div>
     <div class="card">
       <h2>Capacités</h2>
@@ -117,6 +125,12 @@
   </div>
   <p class="muted">Le Maître du Jeu IA ajoute lui-même les nouveaux PNJ, indices et quêtes au fil de l'histoire.</p>
 </section>
+<section id="carte" hidden>
+  <div class="mapwrap"><div id="map"></div>
+    <div class="card"><h2 id="plN"></h2><p id="plD"></p><button class="pri" id="goPl" hidden>S'y rendre</button>
+    <p class="muted">Touchez un lieu pour le voir. Le Maître du Jeu déplace le marqueur quand le groupe voyage, et de nouveaux lieux peuvent apparaître.</p></div>
+  </div>
+</section>
 </main>
 
 <dialog id="setD">
@@ -131,8 +145,8 @@
   <div class="row" style="justify-content:flex-end"><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
 </dialog>
 <dialog id="newD">
-  <h3>Nouvelle partie</h3>
-  <p class="muted">Créez votre héros. L'histoire, le journal et la mémoire du Maître du Jeu repartent de zéro, à l'auberge du Crapaud Pendu.</p>
+  <h3 id="newT">Nouvelle partie</h3>
+  <p class="muted" id="newP"></p>
   <label class="lab" for="nN">Nom</label><input id="nN" maxlength="40" placeholder="Nom du héros">
   <div class="f2" style="margin-top:8px"><div><label class="lab" for="nR">Race</label><select id="nR"></select></div><div><label class="lab" for="nC">Classe</label><select id="nC"></select></div></div>
   <label class="lab" for="nB" style="display:block;margin-top:8px">Passé (facultatif)</label><input id="nB" maxlength="120" placeholder="ex. ancien soldat qui fuit une dette">
