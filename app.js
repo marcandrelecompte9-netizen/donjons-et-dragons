@@ -1,5 +1,5 @@
 import {MONSTERS,monFind,monText,monMod} from './monsters.js';
-import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE} from './rules.js';
+import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE,AREA} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
@@ -303,6 +303,16 @@ $('#itD').addEventListener('close',()=>renderSheet());
 $('#itNo').onclick=()=>$('#itD').close();
 $('#itAsk').onclick=()=>{if(busy)return;if(!getKey()){$('#itD').close();openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}const c=C();$('#itD').close();
   S.story.push({r:'note',h:1,t:`${c.name} examine son objet « ${itCur} ». Décris-le dans "item_notes" de ${c.name} (2 phrases au plus : apparence, effet en jeu, valeur ou origine si connue). Dans le récit, une seule phrase, sans faire avancer l'action ; garde la même scène et le même combat.`});save();go('adv');askGM()};
+/* dégâts à un héros : PV temporaires, puis forme sauvage, puis PV ; la concentration demande un JS de Constitution */
+function hurtHero(c,n){n=Math.max(0,Math.round(n));if(!n)return;const total=n;const tmp=Math.min(+c.hpTmp||0,n);c.hpTmp=(+c.hpTmp||0)-tmp;n-=tmp;
+  if(c.ws&&n>0){const a=Math.min(c.ws.hp,n);c.ws.hp-=a;const over=n-a;if(c.ws.hp<=0){const b=c.ws.n;c.ws=null;S.story.push({r:'note',t:`${c.name} reprend sa forme normale (la forme de ${b} tombe à 0 PV)${over?` et subit ${over} dégâts de plus`:''}.`})}n=over}
+  c.hp=Math.max(0,c.hp-n);
+  if(c.conc){if(c.hp<=0)endConc(c,'inconscient');else c.concDC=Math.max(c.concDC||0,10,Math.floor(total/2))}
+  if(c.hp<=0&&c.ws)c.ws=null}
+function healHero(c,n){if(c.ws){c.ws.hp=Math.min(c.ws.hpMax,c.ws.hp+n);return}c.hp=Math.min(c.hpMax,c.hp+n)}
+function endConc(c,why){if(!c.conc)return;const sp=c.conc.sp;c.conc=null;c.concDC=0;
+  if(S.combat&&S.combat.zones)S.combat.zones=S.combat.zones.filter(z=>!(z.by===c.name&&z.conc));
+  S.story.push({r:'note',t:`${c.name} perd sa concentration : ${sp} prend fin${why?` (${why})`:''}.`})}
 function gainXp(n,fx,c=C()){
  c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
   while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con)+((RACES[c.race]||{}).hp||0)+(c.cls==='Ensorceleur'?1:0));c.hpMax+=g;c.hp+=g;c.hdLeft++;
@@ -369,10 +379,10 @@ for(const id of ['#rQ','#rC','#rL'])$(id).addEventListener('input',renderRules);
 
 function note(t){S.story.push({r:'note',t});save();renderFeed()}
 $('#srB').onclick=()=>{const c=C();if(c.hdLeft<1){$('#restMsg').textContent="Plus de dés de vie : il faut un repos long.";return}
-  const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(0,r.tot),b=c.hp;c.hp=Math.min(c.hpMax,c.hp+g);c.hdLeft--;if(castOf(c).t==='pact')c.slotsUsed=[];
+  const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(0,r.tot),b=c.hp;c.hp=Math.min(c.hpMax,c.hp+g);c.hdLeft--;c.wsUsed=0;if(castOf(c).t==='pact')c.slotsUsed=[];
   record('Repos court (dé de vie)',r);go('sheet');$('#restMsg').textContent=`Repos court : +${c.hp-b} PV.`;renderSheet();
   note(`Repos court d'une heure : ${c.name} dépense un dé de vie et récupère ${c.hp-b} PV (${c.hp}/${c.hpMax}).`);renderTop()};
-$('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;c.slotsUsed=[];save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
+$('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;c.slotsUsed=[];c.wsUsed=0;c.ws=null;save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
   note(`Repos long de huit heures : ${c.name} récupère tous ses PV (${c.hp}/${c.hpMax}), ses dés de vie et ses emplacements de sorts.`);renderSheet()};
 $('#rmHero').onclick=()=>{if(S.party.length<2)return;const c=C();ask(`Retirer ${c.name} du groupe ?`,'Sa fiche sera supprimée. Le reste de la partie ne change pas.',()=>{S.party.splice(S.cur,1);S.cur=0;note(`${c.name} quitte le groupe.`);renderSheet()})};
 $('#dmgB').onclick=()=>{const c=C();let n=+$('#hpAmt').value||0;const t=Math.min(+c.hpTmp||0,n);c.hpTmp=(+c.hpTmp||0)-t;n-=t;c.hp=Math.max(0,c.hp-n);save();renderSheet()};
@@ -497,7 +507,7 @@ Jets de sauvegarde : ${AB.map(([k,,a])=>`${a} ${sg(svB(c,k))}`).join(', ')}.
 Aptitudes de classe : ${(FEATS[c.cls]||[]).filter(f=>f[0]<=c.lvl).map(f=>f[1]).join(', ')||'voir capacités'}.${(()=>{const st=spellStats(c);return st?`
 Magie : ${AB_N[st.ab]}, DD des sorts ${st.dc}, attaque de sort ${sg(st.atk)}. Sorts : ${c.spells.join(', ')||'aucun'}.`:c.spells.length?`
 Sorts : ${c.spells.join(', ')}.`:''})()}
-États : ${c.conds.length?c.conds.join(', '):'aucun'}.${c.hp<=0?(c.dead?' MORT.':c.stable?' Inconscient mais STABLE.':` INCONSCIENT, jets contre la mort : ${c.ds.s} réussite(s), ${c.ds.f} échec(s).`):''}
+États : ${c.conds.length?c.conds.join(', '):'aucun'}.${c.conc?` CONCENTRATION : maintient ${c.conc.sp}.`:''}${c.ws?`\nFORME SAUVAGE : ${c.name} est un ${c.ws.n} (PV de la bête ${c.ws.hp}/${c.ws.hpMax} ; à 0, il reprend sa forme et le surplus de dégâts passe sur ses propres PV). Fiche de la bête : ${monText(monFind(c.ws.n))}`:''}${c.hp<=0?(c.dead?' MORT.':c.stable?' Inconscient mais STABLE.':` INCONSCIENT, jets contre la mort : ${c.ds.s} réussite(s), ${c.ds.f} échec(s).`):''}
 Capacités : ${c.feats.replace(/\n/g,' ')}${sm.length?`
 Emplacements de sorts restants : ${sm.map((n,l)=>`niv. ${l+1} ${n-Math.min(n,c.slotsUsed[l]||0)}/${n}`).join(', ')}.`:''}`;
 }
@@ -532,6 +542,9 @@ RÈGLES DE MJ :
 - Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 2 à 4 phrases ; Moyen : 1 ou 2 courts paragraphes ; Long : 3 paragraphes au plus), sujets à éviter.
 - En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
 - BESTIAIRE : pour tout combat, choisis de préférence des monstres du BESTIAIRE ci-dessous, adaptés au niveau du groupe (FP total raisonnable), et mets son nom exact dans "monster" de chaque ennemi (ex. name « Goule A », monster « Goule »). Utilise exactement ses PV, sa CA, ses attaques (bonus, dégâts, DD), ses capacités et ses sorts : les fiches complètes des monstres en combat te sont données à chaque tour. Joue-les selon leur nature (un gobelin fuit, un zombie avance sans peur, un mage garde ses distances). Un monstre absent du bestiaire (créature propre à l'histoire) reste possible : "monster" vide, statistiques cohérentes avec les règles 5e. L'XP d'un monstre vaincu est celle de sa fiche.
+- SORTS DES HÉROS : quand l'action dit « emplacement déjà décompté par l'application », ne remets pas ce niveau dans "slots_used". L'application gère la concentration des héros et leurs jets de Constitution pour la garder : ne les demande pas toi-même, une note te donne le résultat. Un sort de zone t'arrive avec ses cases et les créatures prises dedans : résous-le pour chacune (jets de sauvegarde des monstres avec leur fiche, dégâts, états).
+- EFFETS DE SORTS EN JEU : la liste te donne les zones actives (mur de feu, toile, esprits gardiens…), leurs cases, leur effet et qui est dedans. Applique-les À CHAQUE TOUR : un monstre qui entre dans la zone, y commence ou y finit son tour (selon le sort) subit l'effet, que tu annonces avec les dégâts et mets à jour ses PV. Les monstres intelligents évitent les zones dangereuses s'ils le peuvent ; une zone qui bloque (mur de pierre, de glace) est infranchissable. Pour un sort de zone durable lancé par un monstre, ajoute-le dans "combat.effects_add" (rectangle x, y, w, h + effet) et retire-le avec "combat.effects_end" quand il prend fin.
+- FORME SAUVAGE : un druide transformé utilise la fiche de la bête (PV, CA, attaques) ; il ne lance pas de sorts sauf au niveau 18.
 - PLAN DE COMBAT : au début de chaque combat, dessine le terrain dans "combat.obstacles" avec des rectangles (x, y = coin haut gauche, w, h = largeur et hauteur en cases) qui correspondent à la scène décrite : murs d'une pièce, piliers, tables, arbres, rochers, eau, broussailles, feu, fosses, portes. Laisse des passages et de la place pour manœuvrer ; 4 à 12 rectangles suffisent. Ensuite, renvoie une liste vide si le terrain ne change pas, ou la liste COMPLÈTE si quelque chose change (mur détruit, feu qui se propage). Applique les effets : mur, rocher, arbre, colonne, fosse infranchissables ; meuble, broussailles, eau, feu = terrain difficile (chaque case coûte 3 m) ; abri partiel +2 CA et JS DEX, trois quarts +5, total = impossible à cibler ; un mur bloque la ligne de vue ; le feu inflige 1d10.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
@@ -574,7 +587,7 @@ ${S.story.length?"Réponds en tant que Maître du Jeu à la dernière entrée de
 }
 function heroFx(c,h,fx){
   const tag=S.party.length>1?c.name+' : ':'';const n0=fx.length;
-  const hp=Math.round(+h.hp||0);if(hp){const b=c.hp;c.hp=Math.max(0,Math.min(c.hpMax,c.hp+hp));fx.push({t:`${tag}${sg(c.hp-b)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0)fx.push({t:`${tag}inconscient !`,c:'neg'})}
+  const hp=Math.round(+h.hp||0);if(hp){const b=c.hp;if(hp<0)hurtHero(c,-hp);else healHero(c,hp);fx.push({t:`${tag}${sg(hp)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0&&b>0)fx.push({t:`${tag}inconscient !`,c:'neg'});if(c.concDC)fx.push({t:`${tag}concentration : JS CON DD ${c.concDC}`,c:'neg'})}
   const g=Math.round(+h.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${tag}${sg(g)} po`,c:g<0?'neg':'pos'})}
   for(const it of [].concat(h.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:`${tag}objet : ${it}`,c:'pos'})}
   for(const it of [].concat(h.item_notes||[]))if(it&&it.name&&it.text){c.inotes=c.inotes||{};c.inotes[ikey(it.name)]=String(it.text).slice(0,500)}
@@ -599,8 +612,12 @@ function applyFx(o){
 /* ---------- combat ---------- */
 function updateCombat(cb){
   const was=S.combat.active;
-  if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{},pos:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
-  if(!was){S.combat.start=S.story.length;S.combat.turn='';S.combat.obs={}}
+  if(!cb||!cb.active){if(was){for(const h of S.party){h.conc=null;h.concDC=0}S.combat={active:false,round:0,enemies:[],init:{},pos:{},zones:[]};S.story.push({r:'note',t:'Fin du combat.'})}return}
+  if(!was){S.combat.start=S.story.length;S.combat.turn='';S.combat.obs={};S.combat.zones=[]}
+  if(!S.combat.zones)S.combat.zones=[];
+  for(const z of [].concat(cb.effects_add||[]).filter(z=>z&&z.spell).slice(0,6)){const cells=[];const x0=Math.max(0,Math.round(+z.x||0)),y0=Math.max(0,Math.round(+z.y||0));for(let x=x0;x<Math.min(GW,x0+Math.max(1,Math.round(+z.w||1)));x++)for(let y=y0;y<Math.min(GH,y0+Math.max(1,Math.round(+z.h||1)));y++)cells.push(x+','+y);
+    const d=AREA[z.spell]||{};S.combat.zones=S.combat.zones.filter(o=>!(o.sp===z.spell&&o.by===(z.caster||'')));S.combat.zones.push({id:Date.now()+Math.random(),sp:String(z.spell),by:String(z.caster||''),cells,conc:false,tp:d.tp||'magie',e:String(z.effect||d.e||''),foe:1})}
+  for(const n of [].concat(cb.effects_end||[]))S.combat.zones=S.combat.zones.filter(z=>norm(z.sp)!==norm(n));
   const ob=[].concat(cb.obstacles||[]).filter(o=>o&&OBST[o.type]);
   if(ob.length){const O={};for(const o of ob.slice(0,60)){const x0=Math.max(0,Math.round(+o.x||0)),y0=Math.max(0,Math.round(+o.y||0)),w=Math.max(1,Math.min(GW,Math.round(+o.w||1))),h=Math.max(1,Math.min(GH,Math.round(+o.h||1)));
     for(let x=x0;x<Math.min(GW,x0+w);x++)for(let y=y0;y<Math.min(GH,y0+h);y++)O[x+','+y]=o.type}S.combat.obs=O}
@@ -618,11 +635,27 @@ function updateCombat(cb){
   if(roll.length)S.story.push({r:'roll',t:'Initiative : '+roll.join(', ')});
 }
 function order(){
-  return [...S.party.map(h=>({n:h.name,hp:h.hp,hpMax:h.hpMax,ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex),conds:h.conds})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0,conds:e.conds||[]}))]
+  return [...S.party.map(h=>({n:h.name,hp:h.ws?h.ws.hp:h.hp,hpMax:h.ws?h.ws.hpMax:h.hpMax,ws:h.ws?h.ws.n:'',conc:h.conc?h.conc.sp:'',ac:h.ws?parseInt((monFind(h.ws.n)||{}).ca)||h.ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex),conds:h.conds})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0,conds:e.conds||[]}))]
     .sort((a,b)=>b.init-a.init||b.dex-a.dex);
 }
 const obAt=(x,y)=>(S.combat.obs||{})[x+','+y];
-const blockAt=(x,y)=>{const t=obAt(x,y);return !!(t&&OBST[t].b)};
+const blockAt=(x,y)=>{const t=obAt(x,y);if(t&&OBST[t].b)return true;const z=(S.combat.zones||[]).length&&zoneAt(x,y);return !!(z&&(AREA[z.sp]||{}).b)};
+/* cases d'un sort de zone */
+function areaCells(d,org,end,cast){const out=new Set(),add=(x,y)=>{if(x>=0&&y>=0&&x<GW&&y<GH)out.add(x+','+y)};
+  if(d.s==='sphere'&&org){const r=d.n;for(let x=org[0]-r;x<=org[0]+r;x++)for(let y=org[1]-r;y<=org[1]+r;y++)if((x-org[0])**2+(y-org[1])**2<=(r+.5)**2)add(x,y)}
+  else if(d.s==='cube'&&org){const a=Math.floor((d.n-1)/2);for(let x=org[0]-a;x<org[0]-a+d.n;x++)for(let y=org[1]-a;y<org[1]-a+d.n;y++)add(x,y)}
+  else if(d.s==='aura'&&cast){const r=d.n;for(let x=cast[0]-r;x<=cast[0]+r;x++)for(let y=cast[1]-r;y<=cast[1]+r;y++)if(!(x===cast[0]&&y===cast[1]))add(x,y)}
+  else if((d.s==='cone'||d.s==='line')&&cast&&org&&(org[0]!==cast[0]||org[1]!==cast[1])){const dx=org[0]-cast[0],dy=org[1]-cast[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+    for(let x=cast[0]-d.n;x<=cast[0]+d.n;x++)for(let y=cast[1]-d.n;y<=cast[1]+d.n;y++){const vx=x-cast[0],vy=y-cast[1],t=vx*ux+vy*uy;if(t<=0||t>d.n+.5)continue;const perp=Math.abs(vx*uy-vy*ux);
+      if(d.s==='line'?perp<=.5:perp<=t*.5+.5)add(x,y)}}
+  else if(d.s==='wall'&&org){const e=end||org,n=Math.max(Math.abs(e[0]-org[0]),Math.abs(e[1]-org[1]));for(let k=0;k<=Math.min(n,d.n-1);k++)add(Math.round(org[0]+(n?(e[0]-org[0])*k/n:0)),Math.round(org[1]+(n?(e[1]-org[1])*k/n:0)))}
+  return [...out]}
+const zoneCells=z=>z.follow&&(S.combat.pos||{})[z.follow]?areaCells(AREA[z.sp]||{s:'aura',n:3},null,null,S.combat.pos[z.follow]):z.cells;
+const zoneAt=(x,y)=>(S.combat.zones||[]).find(z=>zoneCells(z).includes(x+','+y));
+function runs(keys){const K=new Set(keys),out=[];for(let y=0;y<GH;y++){let x=0;while(x<GW){if(!K.has(x+','+y)){x++;continue}let e=x;while(e+1<GW&&K.has((e+1)+','+y))e++;out.push(`${x===e?x:x+'-'+e},${y}`);x=e+1}}return out.join(' ; ')}
+function zonesText(){const Z=S.combat.zones||[];if(!Z.length)return '';const P=S.combat.pos||{};
+  return 'EFFETS DE SORTS EN JEU (applique-les à chaque tour aux créatures concernées) :\n'+Z.map(z=>{const cells=zoneCells(z),inside=Object.entries(P).filter(([n,p])=>cells.includes(p.join())).map(([n])=>n);const c=heroBy(z.by),st=c&&spellStats(c);
+    return `— ${z.sp} (lancé par ${z.by||'?'}${z.conc?', concentration':''}${st?`, DD ${st.dc}`:''}) : cases ${runs(cells)}. Effet : ${z.e}.${inside.length?` Dans la zone maintenant : ${inside.join(', ')}.`:''}`}).join('\n')}
 function obsText(){const O=S.combat.obs||{};if(!Object.keys(O).length)return 'TERRAIN : aucun obstacle (renvoie des obstacles pour dessiner la scène).';
   const runs=[];for(let y=0;y<GH;y++){let x=0;while(x<GW){const t=O[x+','+y];if(!t){x++;continue}let e=x;while(e+1<GW&&O[(e+1)+','+y]===t)e++;runs.push(`${t} ${x===e?x:x+'-'+e},${y}`);x=e+1}}
   return 'TERRAIN (x,y ; x1-x2,y = cases de x1 à x2 sur la ligne y) : '+runs.join(' ; ')+'.'}
@@ -630,7 +663,7 @@ function combatText(){
   if(!S.combat.active)return 'COMBAT : aucun en cours.';
   const P=S.combat.pos||{};
   const ms=[...new Set(S.combat.enemies.map(e=>(monFind(e.monster)||monFind(e.name)||{}).n).filter(Boolean))].map(n=>monFind(n));
-  return `${ms.length?'FICHES DES MONSTRES EN COMBAT (applique-les exactement) :\n'+ms.map(monText).join('\n')+'\n':''}${obsText()}
+  return `${zonesText()}\n${ms.length?'FICHES DES MONSTRES EN COMBAT (applique-les exactement) :\n'+ms.map(monText).join('\n')+'\n':''}${obsText()}
 COMBAT EN COURS, round ${S.combat.round}${S.combat.turn?`, au tour de ${S.combat.turn}`:''}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.conds&&x.conds.length?', états : '+x.conds.join('/'):''}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
 }
 let pick=null;
@@ -651,24 +684,41 @@ function reach(name){const P=S.combat.pos||{},p=P[name];if(!p)return {};const h=
     for(const dx of[-1,0,1])for(const dy of[-1,0,1]){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH||blockAt(nx,ny)||occ[nx+','+ny]==='f')continue;
       const t=obAt(nx,ny),nc=c+(t&&OBST[t].d?2:1);if(nc>sp)continue;const k=nx+','+ny;if(best[k]==null||nc<best[k]){best[k]=nc;q.push([nx,ny,nc])}}}
   for(const k in occ)delete best[k];delete best[p.join()];return best}
-let terrain=null;
-function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const R=pick?reach(pick):{};
+let terrain=null,placing=null,actSel={};
+function placeCells(){if(!placing)return [];const P=S.combat.pos||{};return areaCells(placing.d,placing.a,placing.b,P[placing.by])}
+const placeReady=()=>placing&&(placing.d.s==='aura'||!!placing.a);
+const placeHits=()=>{const C=new Set(placeCells());return Object.entries(S.combat.pos||{}).filter(([n,p])=>C.has(p.join())&&n!==(placing.d.s==='aura'?placing.by:'')).map(([n])=>n)};
+/* lancer un sort depuis l'écran de combat : emplacement, concentration, zone, puis message au MJ */
+function castSpell(h,sp,lvl,tg,zone){const x=spellBy(sp)||{l:+lvl||0,c:0};lvl=x.l?Math.max(x.l,+lvl||x.l):0;
+  if(lvl){const sm=slotMax(h);if((sm[lvl-1]||0)-(h.slotsUsed[lvl-1]||0)<=0){$('#cbMsg')&&($('#cbMsg').textContent=`Plus d'emplacement de niveau ${lvl}.`);return false}h.slotsUsed[lvl-1]=(h.slotsUsed[lvl-1]||0)+1}
+  let prev='';if(x.c){if(h.conc){prev=h.conc.sp;endConc(h,'nouveau sort de concentration');S.story.pop()}h.conc={sp,lvl};h.concDC=0}
+  const st=spellStats(h),d=AREA[sp];let zt='';
+  if(zone){const P=S.combat.pos||{};if(d&&d.p){S.combat.zones=S.combat.zones||[];S.combat.zones.push({id:Date.now(),sp,by:h.name,cells:d.s==='aura'?[]:zone.cells,follow:d.s==='aura'?h.name:'',conc:!!x.c,tp:d.tp||'magie',e:d.e||''})}
+    zt=` : zone ${d.s==='aura'?`autour de ${h.name}`:`cases ${runs(zone.cells)}`} ; créatures prises dedans : ${zone.hits.join(', ')||'aucune'}`}
+  const txt=`${h.name} lance ${sp}${lvl>x.l?` au niveau ${lvl}`:''}${!zone&&tg?` sur ${tg}`:''}${zt}.${lvl?` (Emplacement de niveau ${lvl} déjà décompté par l'application.)`:''}${prev?` (Fin de la concentration sur ${prev}.)`:''}${st?` DD des sorts ${st.dc}, attaque de sort ${sg(st.atk)}.`:''}`;
+  save();send(txt);return true}
+const fpNum=f=>String(f).includes('/')?1/+String(f).split('/')[1]:+f;
+function wsBeasts(c){const L=c.lvl,mx=L>=8?1:L>=4?.5:.25;return MONSTERS.filter(m=>/^Bête/.test(m.t)&&fpNum(m.fp)<=mx&&(L>=8||!/vol/.test(m.v))&&(L>=4||!/nage/.test(m.v)))}
+const beastAtks=c=>{const m=c.ws&&monFind(c.ws.n);return m?m.at.filter(a=>/\+\d/.test(a)):[]};
+function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const R=pick&&!placing?reach(pick):{};const PV=new Set(placing?placeCells():[]);
   const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;
     return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}, PV ${x.hp} sur ${x.hpMax}${x.conds&&x.conds.length?', '+esc(x.conds.join(', ')):''}">${h&&h.img?`<img src="${h.img}" alt="">`:`<span>${esc(initials(x.n))}</span>`}<i class="thp" style="width:${hpPct(x)}%"></i>${x.conds&&x.conds.length?'<b class="tcd"></b>':''}</button>`}).join('');
   const cells=Array.from({length:GW*GH},(_,i)=>{const x=i%GW,y=Math.floor(i/GW),t=obAt(x,y),k=x+','+y;
-    return `<span class="cell${t?' ob ob-'+t:''}${R[k]!=null?' rch':''}" style="grid-column:${x+1};grid-row:${y+1}" data-cell="${k}"${t?` title="${esc(OBST[t].n)}"`:''}></span>`}).join('');
+    const z=zoneAt(x,y);return `<span class="cell${t?' ob ob-'+t:''}${R[k]!=null?' rch':''}${z?' zn zn-'+z.tp:''}${PV.has(k)?' zprev':''}" style="grid-column:${x+1};grid-row:${y+1}" data-cell="${k}"${t||z?` title="${esc([t&&OBST[t].n,z&&z.sp].filter(Boolean).join(' · '))}"`:''}></span>`}).join('');
+  const zl=(S.combat.zones||[]).map(z=>`<span><i class="zn zn-${z.tp}"></i>${esc(z.sp)}${z.by?` (${esc(z.by)}${z.conc?', concentration':''})`:''}${heroBy(z.by)||!z.by?`<button class="x" data-zend="${z.id}" aria-label="Retirer ${esc(z.sp)}">✕</button>`:''}</span>`).join('');
   const used=[...new Set(Object.values(S.combat.obs||{}))];
   const legend=used.length?`<div class="oleg">${used.map(t=>`<span><i class="ob ob-${t}"></i>${esc(OBST[t].n)}${OBST[t].b?' · infranchissable':OBST[t].d?' · terrain difficile':''}${OBST[t].c?' · abri '+OBST[t].c:''}</span>`).join('')}</div>`:'';
   const tools=`<div class="ttool"><button id="terrB" aria-pressed="${!!terrain}">${terrain?'Terminer le terrain':'Modifier le terrain'}</button>${terrain?`<select id="terrT" aria-label="Obstacle à poser">${Object.entries(OBST).map(([k,o])=>`<option value="${k}"${terrain===k?' selected':''}>${esc(o.n)}</option>`).join('')}<option value="x"${terrain==='x'?' selected':''}>Effacer</option></select>`:''}</div>`;
   const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : cases vertes = à sa portée ce tour.`:'Touchez un pion pour le déplacer (1 case = 1,5 m).';
-  return `<div class="board${terrain?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>${legend}<p class="muted small">${help}</p>${tools}`}
+  const plc=placing?`<div class="plc"><b>${esc(placing.sp)}</b> : ${placing.d.s==='wall'?(placing.a?(placing.b?'touchez une autre case pour déplacer la fin du mur.':'touchez la case où le mur se termine.'):'touchez la case où le mur commence.'):placing.d.s==='aura'?'la zone entoure le lanceur.':placing.d.s==='cone'||placing.d.s==='line'?'touchez une case dans la direction visée.':'touchez la case visée (centre de la zone).'}${placeReady()?` <span class="muted">Touchés : ${esc(placeHits().join(', ')||'personne')}.</span>`:''}<div class="row"><button class="pri" id="plOk"${placeReady()?'':' disabled'}>Lancer le sort</button><button id="plNo">Annuler</button></div></div>`:'';
+  return `${plc}<div class="board${terrain?' edit':''}${placing?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>${zl?`<div class="oleg zleg">${zl}</div>`:''}${legend}<p class="muted small">${help}</p>${tools}`}
 let selC=null;
 function renderCombat(){
   // résumé dans l'onglet Aventure
   const el=$('#cbt');const nb=document.querySelector('nav button[data-t=combat]');if(nb)nb.classList.toggle('alert',!!S.combat.active);
   if(!S.combat.active){el.hidden=true}else{el.hidden=false;const t=turnOf();
     el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>⚔️ Combat · round ${S.combat.round}${t?` · au tour de ${esc(t.n)}`:''}</h3><button id="toCbt" class="pri">Écran de combat</button></div>
-    <div class="inis">${order().map(x=>`<span class="ic ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}"><b>${esc(x.n)}</b> ${x.hp}/${x.hpMax}<i style="width:${hpPct(x)}%"></i></span>`).join('')}</div>`}
+    ${concHtml()}<div class="inis">${order().map(x=>`<span class="ic ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}"><b>${esc(x.n)}</b> ${x.hp}/${x.hpMax}<i style="width:${hpPct(x)}%"></i></span>`).join('')}</div>`}
   renderCombatPage();
 }
 function renderCombatPage(){const box=$('#cbBody');if(!box)return;
@@ -688,11 +738,11 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
         ${up.length?`<span class="muted small">Ensuite : ${up.map(x=>esc(x.n)).join(', puis ')}</span>`:''}</div>
       <div class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></div>
     </div>
-    ${S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:''}${gmCard()}${actPanel(t)}
+    ${concHtml()}${S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:''}${gmCard()}${actPanel(t)}
     <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
     <div class="cbgrid">
       <div class="card tight"><h3>Ordre d'initiative</h3>
-        <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
+        <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}${x.ws?` <span class="muted">(${esc(x.ws)})</span>`:''}${x.conc?' 🔮':''}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
       </div>
       <div class="cs-col">
         ${addForm}
@@ -717,18 +767,35 @@ function actPanel(t){if(!t)return '';
   const P=S.combat.pos||{},me=P[h.name];
   const foes=S.combat.enemies.filter(e=>e.hp>0).map(e=>{const d=distM(me,P[e.name]),c=coverBetween(me,P[e.name]);return `<option value="${esc(e.name)}">${esc(e.name)}${d!=null?` · ${String(d).replace('.',',')} m`:''}${c?` · abri ${c}`:''}</option>`}).join('');
   const allies=S.party.filter(x=>x!==h&&!x.dead).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
-  const st=spellStats(h);
-  const ws=h.weapons.map(w=>`<option value="w:${esc(w.n)}">${esc(w.n)} (${sg(mod(h.ab[w.a])+pbOf(h.lvl))}, ${esc(w.d)})</option>`).join('');
-  const sp=(h.spells||[]).map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join('');
-  return `<div class="card tight acts"><h3>Que fait ${esc(h.name)} ?</h3>
-    <div class="arow"><label class="lab">Avec<select id="aW">${ws}${sp?`<optgroup label="Sorts${st?` (DD ${st.dc}, attaque ${sg(st.atk)})`:''}">${sp}</optgroup>`:''}</select></label>
-      <label class="lab">Cible<select id="aT">${foes||'<option value="">Aucun ennemi debout</option>'}${allies?`<optgroup label="Alliés">${allies}</optgroup>`:''}</select></label></div>
-    <div class="abtn"><button class="pri" data-act="atk">⚔️ Attaquer / lancer</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
+  const st=spellStats(h),sm=slotMax(h),free=l=>(sm[l-1]||0)-Math.min(sm[l-1]||0,h.slotsUsed[l-1]||0),beast=h.ws&&monFind(h.ws.n);
+  const ws=beast?beastAtks(h).map((t,i)=>`<option value="b:${i}">${esc(t.split(' : ')[0])} (${esc((t.match(/\+\d+/)||[''])[0])}, ${esc((t.match(/\((\d+d\d+[^)]*)\)/)||['',''])[1])})</option>`).join(''):h.weapons.map(w=>`<option value="w:${esc(w.n)}">${esc(w.n)} (${sg(mod(h.ab[w.a])+pbOf(h.lvl))}, ${esc(w.d)})</option>`).join('');
+  const sp=beast&&h.lvl<18?'':(h.spells||[]).map(n=>{const x=spellBy(n);const ok=!x||!x.l||[...Array(10).keys()].some(l=>l>=x.l&&free(l)>0);return `<option value="s:${esc(n)}"${ok?'':' disabled'}>${esc(n)}${x?(x.l?` (niv. ${x.l}${AREA[n]?', zone':''})`:' (mineur)'):''}${ok?'':' — plus d\'emplacement'}</option>`}).join('');
+  const wv=actSel.h===h.name&&actSel.w?actSel.w:'',tv=actSel.h===h.name?actSel.t:'';
+  const sel=(html,v)=>v?html.replace(`value="${esc(v)}"`,`value="${esc(v)}" selected`):html;
+  const cur=wv||(ws.match(/value="([^"]+)"/)||[])[1]||'';const spx=cur.startsWith('s:')?spellBy(cur.slice(2)):null,ar=cur.startsWith('s:')&&AREA[cur.slice(2)];
+  const lv=spx&&spx.l?[...Array(10).keys()].filter(l=>l>=spx.l&&l<=9&&free(l)>0):[];
+  const slotsLine=sm.some(n=>n)?`<p class="slotl">Emplacements : ${sm.map((n,i)=>n?`<span${free(i+1)?'':' class="out"'}>niv. ${i+1} : <b>${free(i+1)}</b>/${n}</span>`:'').filter(Boolean).join(' ')}</p>`:'';
+  const spInfo=spx?`<p class="spinf"><b>${esc(spx.n)}</b> · ${esc(spx.t)} · ${esc(spx.p)} · ${esc(spx.d)}${spx.c?' · <b>concentration</b>':''}<br>${esc(spx.x)}</p>`:'';
+  const concL=h.conc?`<p class="concl">🔮 Concentration : <b>${esc(h.conc.sp)}</b> <button data-act="concEnd">Arrêter</button></p>`:'';
+  const wsL=h.ws?`<p class="concl">🐺 Forme sauvage : <b>${esc(h.ws.n)}</b> · PV ${h.ws.hp}/${h.ws.hpMax} <button data-act="wsEnd">Reprendre sa forme</button></p>`:(/druide/i.test(h.cls)&&h.lvl>=2?`<div class="row wsr"><label class="lab" style="flex:1">Forme sauvage (${Math.max(0,2-(h.wsUsed||0))}/2)<select id="aB">${wsBeasts(h).map(m=>`<option>${esc(m.n)}</option>`).join('')}</select></label><button data-act="ws"${(h.wsUsed||0)>=2?' disabled':''}>Se transformer</button></div>`:'');
+  return `<div class="card tight acts"><h3>Que fait ${esc(h.name)} ?</h3>${concL}${wsL}
+    <div class="arow"><label class="lab">Avec<select id="aW">${sel(ws,wv)}${sp?`<optgroup label="Sorts${st?` (DD ${st.dc}, attaque ${sg(st.atk)})`:''}">${sel(sp,wv)}</optgroup>`:''}</select></label>
+      <label class="lab">Cible<select id="aT"${ar?' disabled':''}>${sel(foes||'<option value="">Aucun ennemi debout</option>',tv)}${allies?`<optgroup label="Alliés">${sel(allies,tv)}</optgroup><option value="${esc(h.name)}"${tv===h.name?' selected':''}>${esc(h.name)} (lui-même)</option>`:`<option value="${esc(h.name)}"${tv===h.name?' selected':''}>${esc(h.name)} (lui-même)</option>`}</select></label></div>
+    ${lv.length?`<label class="lab">Niveau du sort <select id="aL">${lv.map(l=>`<option value="${l}"${+actSel.l===l?' selected':''}>Niveau ${l}${l>spx.l?' (amélioré)':''} · ${free(l)} emplacement${free(l)>1?'s':''}</option>`).join('')}</select></label>`:''}
+    ${spInfo}${slotsLine}
+    <div class="abtn"><button class="pri" data-act="atk">${ar?'🎯 Placer la zone':cur.startsWith('s:')?'✨ Lancer le sort':'⚔️ Attaquer'}</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
     <form id="aF" class="row"><input id="aX" placeholder="Autre chose (ex. je renverse la table)" aria-label="Autre action" style="flex:1"><button>Envoyer</button></form>
     <p class="muted small" id="cbMsg" aria-live="polite"></p></div>`}
 function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont vaincus.');return}const t=turnOf();if(!t)return;
   if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',h:1,t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
   const h=heroBy(t.n);if(!h)return;const w=($('#aW')||{}).value||'',tg=($('#aT')||{}).value||'';const P=S.combat.pos||{};
+  if(k==='concEnd'){endConc(h,'arrêtée volontairement');save();renderSheet();renderFeed();return}
+  if(k==='wsEnd'){h.ws=null;cNote(`${h.name} reprend sa forme normale.`);return}
+  if(k==='ws'){const m=monFind(($('#aB')||{}).value);if(!m||(h.wsUsed||0)>=2)return;h.ws={n:m.n,hp:m.pv,hpMax:m.pv};h.wsUsed=(h.wsUsed||0)+1;save();send(`${h.name} utilise Forme sauvage et se transforme en ${m.n} (PV ${m.pv}, CA ${parseInt(m.ca)}).`);return}
+  if(k==='atk'&&w.startsWith('s:')){const sp=w.slice(2),d=AREA[sp];const lvl=+(($('#aL')||{}).value||0);
+    if(d){placing={sp,lvl,by:h.name,d,a:null,b:null};pick=null;renderCombatPage();$('.plc')&&$('.plc').scrollIntoView({block:'center',behavior:'smooth'});return}
+    castSpell(h,sp,lvl,tg);actSel={};return}
+  if(k==='atk'&&w.startsWith('b:')){const a=beastAtks(h)[+w.slice(2)];if(a)send(`${h.name} (en forme de ${h.ws.n}) attaque ${tg||'l\'ennemi le plus proche'} : ${a}`);return}
   const ex=()=>{if(!tg)return '';const d=distM(P[h.name],P[tg]),c=coverBetween(P[h.name],P[tg]);return ` (${d!=null?`à ${String(d).replace('.',',')} m`:''}${c?`${d!=null?', ':''}${c==='total'?'pas de ligne de vue':'abri '+c}`:''})`.replace(' ()','')};
   const txt={atk:w.startsWith('s:')?`${h.name} lance ${w.slice(2)}${tg?` sur ${tg}`:''}${ex()}.`:`${h.name} attaque ${tg||'l\'ennemi le plus proche'} avec ${w.slice(2)||'son arme'}${ex()}.`,
     dash:`${h.name} fonce (action Foncer : déplacement doublé).`,dis:`${h.name} se désengage (pas d'attaque d'opportunité ce tour).`,dodge:`${h.name} esquive (attaques contre lui avec désavantage jusqu'à son prochain tour).`,
@@ -785,6 +852,13 @@ $('#shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.id==='shClose'){ask('Quitter la boutique ?','La page Marchand se ferme ; le Maître du Jeu en sera informé.',()=>{S.shop={open:false,name:'',desc:'',items:[]};shopNote('Les héros quittent la boutique.')});return}
 });
 const monOf=n=>{const e=S.combat.enemies.find(o=>o.name===n);return e&&(monFind(e.monster)||monFind(e.name))};
+/* jets de concentration en attente (après des dégâts) */
+function concHtml(){return S.party.filter(c=>c.conc&&c.concDC).map(c=>`<div class="card tight conck" data-ch="${esc(c.name)}"><p>🔮 <b>${esc(c.name)}</b> a été touché : jet de sauvegarde de <b>Constitution DD ${c.concDC}</b> (${sg(svB(c,'con'))}) pour garder <b>${esc(c.conc.sp)}</b>.</p>
+  <div class="row"><button class="pri" data-cc="roll">🎲 Lancer ici</button><input type="number" inputmode="numeric" placeholder="Total" aria-label="Total des dés de la table" style="width:90px"><button data-cc="val">Valider</button></div></div>`).join('')}
+function concRes(c,tot){const dc=c.concDC;c.concDC=0;if(tot>=dc){S.story.push({r:'note',t:`${c.name} garde sa concentration sur ${c.conc.sp} (JS de Constitution ${tot} contre DD ${dc}).`})}else endConc(c,`JS de Constitution raté : ${tot} contre DD ${dc}`);save();renderSheet();renderFeed()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;const box=b.closest('.conck'),c=heroBy(box.dataset.ch);if(!c||!c.concDC)return;
+  if(b.dataset.cc==='roll'){const r=rollF('1d20'+sg(svB(c,'con')),advMode);record(`Concentration : ${c.name}`,r);concRes(c,r.tot)}
+  else{const v=parseInt(box.querySelector('input').value,10);if(Number.isFinite(v))concRes(c,v);else box.querySelector('input').focus()}});
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
 $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefault();const v=$('#aX').value.trim(),t=turnOf();if(v&&t&&t.hero)send(nameLead(v)?v:`${t.n} : ${v}`);return}
@@ -794,8 +868,14 @@ $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefau
   S.combat.enemies.push({name:n,monster:mo?mo.n:'',hp,hpMax:hp,ac,init:iv,conds:[]});const P=S.combat.pos;const used=new Set(Object.values(P).map(p=>p.join()));
   for(let y=0;y<GH&&!P[n];y++)for(let x=GW-2;x>=0;x--)if(!used.has(x+','+y)){P[n]=[x,y];break}
   cNote(`${n} entre dans le combat (PV ${hp}, CA ${ac}, initiative ${iv}).`)});
-$('#combat').addEventListener('change',e=>{if(e.target.id==='terrT'){terrain=e.target.value}});
+$('#combat').addEventListener('change',e=>{if(e.target.id==='terrT'){terrain=e.target.value}
+  if(['aW','aT','aL'].includes(e.target.id)){const t=turnOf();actSel={h:t&&t.n,w:($('#aW')||{}).value,t:($('#aT')||{}).value,l:($('#aL')||{}).value};if(e.target.id==='aW'){actSel.l='';renderCombatPage()}}});
 $('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&gmBtn(b))return;
+  if(b&&b.id==='plNo'){placing=null;renderCombatPage();return}
+  if(b&&b.id==='plOk'&&placeReady()){const h=heroBy(placing.by),cells=placeCells(),hits=placeHits(),p=placing;placing=null;if(h)castSpell(h,p.sp,p.lvl,'',{cells,hits});actSel={};renderCombatPage();return}
+  if(b&&b.dataset.zend){const z=(S.combat.zones||[]).find(o=>String(o.id)===b.dataset.zend);if(z){const h=heroBy(z.by);if(h&&h.conc&&h.conc.sp===z.sp){endConc(h,'zone retirée');save();renderSheet();renderFeed()}else{S.combat.zones=S.combat.zones.filter(o=>o!==z);cNote(`${z.sp} prend fin.`)}}return}
+  if(placing){const cl=e.target.closest('[data-cell]')||(e.target.closest('[data-tok]')&&(()=>{const n=e.target.closest('[data-tok]').dataset.tok,p=(S.combat.pos||{})[n];return p&&{dataset:{cell:p.join()}}})());
+    if(cl){const c=cl.dataset.cell.split(',').map(Number);if(placing.d.s==='wall'&&placing.a&&placing.b===null&&!(c[0]===placing.a[0]&&c[1]===placing.a[1]))placing.b=c;else if(placing.d.s==='wall'&&placing.b)placing.b=c;else{placing.a=c}renderCombatPage();return}}
   const tk=e.target.closest('[data-tok]');if(tk){pick=pick===tk.dataset.tok?null:tk.dataset.tok;renderCombatPage();return}
   const cl=e.target.closest('[data-cell]');
   if(cl&&terrain){const k=cl.dataset.cell;S.combat.obs=S.combat.obs||{};if(terrain==='x')delete S.combat.obs[k];else S.combat.obs[k]=terrain;S.combat.terrEdit=true;save();renderCombatPage();return}
@@ -815,8 +895,8 @@ $('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.dataset.csel){selC=selC===b.dataset.csel?null:b.dataset.csel;renderCombatPage();return}
   const x=order().find(o=>o.n===selC);if(!x)return;const h=x.hero?heroBy(x.n):null,en=h?null:S.combat.enemies.find(o=>o.name===x.n);const tgt=h||en;
   const amt=Math.max(0,+($('#cdAmt')||{}).value||0);
-  if(b.dataset.cdmg){let n=amt;if(h){const t=Math.min(+h.hpTmp||0,n);h.hpTmp=(+h.hpTmp||0)-t;n-=t}tgt.hp=Math.max(0,tgt.hp-n);cNote(`${x.n} subit ${amt} dégâts (PV ${tgt.hp}/${tgt.hpMax}).${tgt.hp<=0?(h?` ${x.n} tombe à 0 PV !`:` ${x.n} est vaincu.`):''}`);return}
-  if(b.dataset.cheal){tgt.hp=Math.min(tgt.hpMax,tgt.hp+amt);cNote(`${x.n} récupère ${amt} PV (PV ${tgt.hp}/${tgt.hpMax}).`);return}
+  if(b.dataset.cdmg){if(h)hurtHero(h,amt);else tgt.hp=Math.max(0,tgt.hp-amt);const hv=h&&h.ws?h.ws:tgt;cNote(`${x.n} subit ${amt} dégâts (PV ${hv.hp}/${hv.hpMax}).${tgt.hp<=0?(h?` ${x.n} tombe à 0 PV !`:` ${x.n} est vaincu.`):''}`);return}
+  if(b.dataset.cheal){if(h)healHero(h,amt);else tgt.hp=Math.min(tgt.hpMax,tgt.hp+amt);const hv=h&&h.ws?h.ws:tgt;cNote(`${x.n} récupère ${amt} PV (PV ${hv.hp}/${hv.hpMax}).`);return}
   if(b.dataset.csave){const iv=+$('#cdIni').value;if(h)S.combat.init[h.name]=iv;else{en.init=iv;const ac=+(($('#cdAc')||{}).value);if(ac>0)en.ac=ac}cNote(`${x.n} : initiative ${iv}${en?`, CA ${en.ac}`:''}.`);return}
   if(b.dataset.cadd){const k=$('#cdCond').value;tgt.conds=tgt.conds||[];if(!tgt.conds.includes(k)){tgt.conds.push(k);cNote(`${x.n} est maintenant : ${k}.`)}return}
   if(b.dataset.crm){const k=(tgt.conds||[]).splice(+b.dataset.crm,1)[0];if(k)cNote(`${x.n} n'est plus : ${k}.`);return}
@@ -866,7 +946,7 @@ const SCHEMA=obj({
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
   heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},item_notes:{type:'array',items:obj({name:str,text:str})},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
-  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,monster:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,monster:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},effects_add:{type:'array',items:obj({spell:str,caster:str,x:int,y:int,w:int,h:int,effect:str})},effects_end:{type:'array',items:str},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
   lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},

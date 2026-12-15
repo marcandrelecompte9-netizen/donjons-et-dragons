@@ -607,3 +607,36 @@ export function itemInfo(name){const n=_n(name);for(const[k,t,x]of ITEMS)if(new 
 /* prix SRD lus dans les descriptions (« 25 po », « 5 pa », « 1 pc ») : sert au catalogue de base et au prix de revente */
 export function itemPrice(name){const i=itemInfo(name);if(!i)return null;const m=i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\.?\s*(?:,|$)/)||i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\b/);if(!m)return null;const v=+m[1].replace(/\s/g,'');return m[2]==='po'?v:m[2]==='pa'?v/10:v/100}
 export const SHOP_BASE=['Potion de soins','Antidote','Trousse de soins','Torche','Corde','Lanterne','Flasque d\'huile','Rations','Outre d\'eau','Sac de couchage','Pied-de-biche','Sac d\'explorateur','Eau bénite','Dague','Javeline','Arc court','Épée courte','Rapière','Épée longue','Arbalète légère','Armure de cuir','Chemise de mailles','Bouclier','Outils de voleur','Carquois et flèches'];
+
+/* sorts de zone : forme sur le plateau (cases de 1,5 m), durée et effet à appliquer.
+   s : sphere (rayon n autour du point visé), cube (côté n), cone et line (depuis le lanceur, longueur n), aura (rayon n autour du lanceur, le suit), wall (mur de n cases entre deux points).
+   p : la zone reste sur le plateau ; tp : apparence ; e : ce que le MJ applique à chaque tour. */
+export const AREA={
+ 'Mains brûlantes':{s:'cone',n:3,tp:'feu'},
+ 'Vague tonnante':{s:'aura',n:1,tp:'son'},
+ 'Enchevêtrement':{s:'cube',n:4,p:1,tp:'plante',e:"terrain difficile ; une créature dans la zone quand elle apparaît : JS de Force ou entravée (elle peut retenter par une action)"},
+ 'Graisse':{s:'cube',n:2,p:1,tp:'graisse',e:"terrain difficile ; qui y entre ou y finit son tour : JS de Dextérité ou à terre"},
+ 'Nappe de brouillard':{s:'sphere',n:4,p:1,tp:'brume',e:"zone fortement obscurcie : on y est aveuglé, attaques à l'aveugle"},
+ 'Lueurs féeriques':{s:'cube',n:4,tp:'lumiere'},
+ 'Fracassement':{s:'sphere',n:2,tp:'son'},
+ 'Silence':{s:'sphere',n:4,p:1,tp:'silence',e:"aucun son : pas de sort à composante verbale, immunité au tonnerre, assourdi"},
+ 'Ténèbres':{s:'sphere',n:3,p:1,tp:'nuit',e:"ténèbres magiques : la vision dans le noir n'y voit pas"},
+ "Toile d'araignée":{s:'cube',n:4,p:1,tp:'toile',e:"terrain difficile, légèrement obscurci ; qui y entre ou y commence son tour : JS de Dextérité ou entravé ; la toile brûle (2d4 feu) si on l'enflamme"},
+ 'Sphère de feu':{s:'sphere',n:0,p:1,tp:'feu',e:"une créature qui finit son tour à 1,5 m de la sphère : JS de Dextérité, 2d6 feu (moitié si réussi) ; le lanceur la déplace de 9 m par une action bonus"},
+ 'Boule de feu':{s:'sphere',n:4,tp:'feu'},
+ 'Éclair':{s:'line',n:20,tp:'foudre'},
+ 'Motif hypnotique':{s:'cube',n:6,tp:'lumiere'},
+ 'Nuage puant':{s:'sphere',n:4,p:1,tp:'poison',e:"fortement obscurci ; une créature qui commence son tour dedans : JS de Constitution ou perd son action (nauséeuse)"},
+ 'Peur':{s:'cone',n:6,tp:'nuit'},
+ 'Esprits gardiens':{s:'aura',n:3,p:1,tp:'sacre',e:"terrain difficile pour les ennemis (vitesse divisée par deux) ; un ennemi qui y entre ou y commence son tour : JS de Sagesse, 3d8 radiants (nécrotiques si le lanceur est mauvais), moitié si réussi"},
+ 'Appel de la foudre':{s:'sphere',n:0,p:1,tp:'foudre',e:"le lanceur peut, par une action à chacun de ses tours, faire tomber un éclair : cylindre de 1,5 m, JS de Dextérité, 3d10 foudre, moitié si réussi"},
+ 'Confusion':{s:'sphere',n:2,tp:'lumiere'},
+ 'Mur de feu':{s:'wall',n:12,p:1,tp:'feu',e:"bloque la vue ; à son apparition, les créatures sur sa ligne : JS de Dextérité, 5d8 feu (moitié si réussi) ; une créature qui entre dans le mur, ou qui finit son tour dedans ou à 3 m de son côté brûlant : 5d8 feu"},
+ 'Tempête de grêle':{s:'sphere',n:4,tp:'glace'},
+ 'Colonne de flamme':{s:'sphere',n:2,tp:'feu'},
+ 'Cône de froid':{s:'cone',n:12,tp:'glace'},
+ "Fléau d'insectes":{s:'sphere',n:4,p:1,tp:'insecte',e:"terrain difficile, légèrement obscurci ; qui y entre ou y commence son tour : JS de Constitution, 4d10 perforants (moitié si réussi)"},
+ 'Gardien de la foi':{s:'sphere',n:2,p:1,tp:'sacre',e:"un ennemi qui y entre ou y commence son tour : JS de Dextérité, 20 radiants (moitié si réussi) ; le gardien disparaît après 60 dégâts infligés"},
+ 'Mur de pierre':{s:'wall',n:20,p:1,tp:'pierre',b:1,e:"mur infranchissable qui bloque la vue (on peut le briser : CA 15, 30 PV par section)"},
+ 'Mur de glace':{s:'wall',n:12,p:1,tp:'glace',b:1,e:"mur infranchissable ; à son apparition : JS de Dextérité, 10d6 froid (moitié) ; traverser une section brisée : JS de Constitution, 5d6 froid"},
+};

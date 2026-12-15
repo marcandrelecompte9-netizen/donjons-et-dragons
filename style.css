@@ -454,3 +454,30 @@ nav button.alert-shop::after{content:" 💰"}
 @media (max-width:420px){.sab{grid-template-columns:repeat(3,1fr)}}
 .mfich{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel)}
 .mfich summary{cursor:pointer;font-weight:700}
+/* sorts : zones, placement, concentration */
+.board .cell{position:relative}
+.board .cell.zn::after,.board .cell.zprev::after,.oleg i.zn{content:"";position:absolute;inset:0;pointer-events:none}
+.oleg i.zn{position:static;display:inline-block}
+.zn-feu::after,i.zn-feu{background:rgba(255,90,20,.45)!important}
+.zn-plante::after,i.zn-plante{background:rgba(60,150,50,.45)!important}
+.zn-brume::after,i.zn-brume{background:rgba(190,180,220,.6)!important}
+.zn-nuit::after,i.zn-nuit{background:rgba(10,5,25,.65)!important}
+.zn-toile::after,i.zn-toile{background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 1px,transparent 1px 6px),repeating-linear-gradient(-45deg,rgba(255,255,255,.55) 0 1px,transparent 1px 6px)!important}
+.zn-poison::after,i.zn-poison{background:rgba(150,190,40,.5)!important}
+.zn-sacre::after,i.zn-sacre{background:rgba(255,220,90,.45)!important}
+.zn-insecte::after,i.zn-insecte{background:rgba(90,70,30,.5)!important}
+.zn-glace::after,i.zn-glace{background:rgba(150,210,255,.6)!important}
+.zn-pierre::after,i.zn-pierre{background:rgba(110,100,90,.85)!important}
+.zn-silence::after,i.zn-silence{background:rgba(120,140,200,.4)!important}
+.zn-graisse::after,i.zn-graisse{background:rgba(120,90,30,.45)!important}
+.zn-foudre::after,i.zn-foudre{background:rgba(120,170,255,.45)!important}
+.zn-magie::after,i.zn-magie{background:rgba(160,90,255,.4)!important}
+.board .cell.zprev::after{background:rgba(139,92,246,.45);outline:2px dashed #8b5cf6;outline-offset:-2px}
+.zleg button.x{margin-inline-start:4px}
+.plc{border:2px solid #8b5cf6;border-radius:12px;padding:10px;margin-bottom:8px;background:color-mix(in srgb,#8b5cf6 10%,transparent)}
+.slotl{font-size:.88em;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 12px}
+.slotl .out{opacity:.45}
+.spinf{font-size:.9em;margin:6px 0;padding:6px 10px;border-left:3px solid #8b5cf6;background:var(--bg)}
+.concl{margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.conck{border:2px solid #8b5cf6}
+.wsr{align-items:end}
