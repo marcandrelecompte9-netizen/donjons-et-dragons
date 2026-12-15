@@ -12,7 +12,6 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul, ave
 - **Dés** : d4 à d100, nombre de dés, bonus, avantage ou désavantage, formule libre (`2d6+1d4+3`), historique.
 - **Journal** : quêtes, PNJ, indices et notes. Le Maître du Jeu le complète au fil de la partie.
 - **Sauvegarde** : automatique dans le navigateur, avec export et import d'un fichier `.json` dans les Réglages.
-
 - **Application installable** : sur téléphone, « Ajouter à l'écran d'accueil ». La fiche, les dés et le journal marchent aussi hors ligne.
 
 La première partie commence avec Bobafett, roublard humain, à l'auberge du Crapaud Pendu.
