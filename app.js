@@ -1,5 +1,5 @@
 import {MONSTERS,monFind,monText,monMod} from './monsters.js';
-import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE,AREA} from './rules.js';
+import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE,AREA,PREGENS,MAGIC,ACH,maxSpellLvl} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
@@ -14,7 +14,12 @@ const MODELS={
   'claude-haiku-5-5':{n:'Claude Haiku 5.5 : très économique, récit plus simple',in:0.1,out:0.5,cr:0.01,fb:false}};
 const CONDS=['À terre','Agrippé','Assourdi','Aveuglé','Charmé','Effrayé','Empoisonné','Entravé','Épuisé','Étourdi','Inconscient','Invisible','Neutralisé','Paralysé','Pétrifié'];
 const SET_K='dnd-settings',IDX_K='dnd-campaigns';
-let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false,big:false};
+let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false,big:false,amb:false,ambV:.6};
+const AMB_N={calme:'Silence',taverne:'Taverne',foret:'Forêt',pluie:'Pluie',donjon:'Donjon',ville:'Ville',nuit:'Nuit',feu:'Feu de camp',combat:'Combat'};
+let ambCtx=null,ambOut=null,ambNodes=[],ambTimers=[],ambCur='';
+let luCur=null;
+let recapOffer=false;
+let esMvp='';
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SET_K))||{})}catch(e){}
 if(!MODELS[SET.model])SET.model='claude-opus-5-5';
 const saveSet=()=>{try{localStorage.setItem(SET_K,JSON.stringify(SET))}catch(e){}};
@@ -111,6 +116,7 @@ migrate();
 const campName=()=>(S.scenario&&S.scenario.type==='libre'?'Aventure libre':'Brumecreuse')+' · '+S.party.map(h=>h.name).join(', ');
 const setSync=t=>$('#sync').textContent=t;
 function save(){
+  if(booted)S.lastPlay=Date.now();
   if(S.story.length>80)S.story=S.story.slice(-80);
   if(S.rolls.length>40)S.rolls=S.rolls.slice(-40);
   for(const h of S.party)if(h.hp>0){h.ds={s:0,f:0};h.stable=false;h.dead=false}
@@ -155,7 +161,7 @@ function dieFx(label,r){
   let k=0;o.classList.add('spin');dieT=setInterval(()=>{n.textContent=1+Math.floor(Math.random()*20);if(++k>9){clearInterval(dieT);o.classList.remove('spin');end()}},60);
 }
 function record(label,r){
-  dieFx(label,r);
+  dieFx(label,r);if(r.nat===20||r.nat===1)setTimeout(()=>epic(r.nat===20?'crit':'fail',r.nat===20?'⚡ COUP CRITIQUE !':'💥 ÉCHEC CRITIQUE…'),calm()?0:900);if(r.nat===20){ach('crit');S.sess=S.sess||{};S.sess.crits=(S.sess.crits||0)+1}if(r.nat===1)ach('fumble');
   S.rolls.push({l:label,tot:r.tot,det:r.det,nat:r.nat});save();
   const box=$('#res');box.className='res';void box.offsetWidth;
   box.classList.add('pop');if(r.nat===20)box.classList.add('crit');if(r.nat===1)box.classList.add('fail');
@@ -181,11 +187,18 @@ $('#dieFx').addEventListener('click',()=>{$('#dieFx').hidden=true});
 
 /* voix */
 function stopSpeak(){try{speechSynthesis.cancel()}catch(e){}}
+/* chaque personnage a sa voix : **Nom** : « … » est lu avec une voix et un ton différents */
+function frVoices(){try{const v=speechSynthesis.getVoices();const fr=v.filter(x=>/^fr(-|_)FR/i.test(x.lang));return fr.length?fr:v.filter(x=>/^fr/i.test(x.lang))}catch(e){return[]}}
+function voiceFor(name){const V=frVoices();if(!name)return{v:V[0],p:1,r:1};let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;
+  const gruff=/(orc|ogre|nain|naine|géant|troll|seigneur|chef|capitaine|garde|forgeron)/i.test(name),soft=/(dame|fille|reine|elfe|sœur|soeur|enfant|fée)/i.test(name);
+  return{v:V.length>1?V[1+h%(V.length-1)]:V[0],p:gruff?0.55+(h%10)/50:soft?1.25+(h%10)/40:0.75+(h%13)/20,r:0.88+(h%7)/40}}
+function speakParts(t){const out=[],re=/\*\*([^*\n]{1,40})\*\*\s*:\s*«([^»]+)»/g;let i=0,m;t=String(t);
+  while((m=re.exec(t))){if(m.index>i)out.push({w:'',t:t.slice(i,m.index)});out.push({w:m[1].trim(),t:m[2]});i=re.lastIndex}if(i<t.length)out.push({w:'',t:t.slice(i)});
+  return out.map(x=>({...x,t:x.t.replace(/\*+/g,'').replace(/\n+/g,' ').trim()})).filter(x=>x.t)}
 function speak(t){try{
   if(!('speechSynthesis' in window))return;stopSpeak();
-  const u=new SpeechSynthesisUtterance(String(t).replace(/\*+/g,'').replace(/\n+/g,' '));u.lang='fr-FR';u.rate=1;
-  const v=speechSynthesis.getVoices().find(v=>/^fr(-|_)FR/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;
-  speechSynthesis.speak(u)}catch(e){}}
+  for(const p of speakParts(t)){const u=new SpeechSynthesisUtterance(p.t);u.lang='fr-FR';const vv=voiceFor(p.w);if(vv.v)u.voice=vv.v;u.pitch=vv.p;u.rate=vv.r;speechSynthesis.speak(u)}
+  }catch(e){}}
 
 /* dictée */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBase='',recSaid='';
@@ -217,10 +230,10 @@ else if(SR){$('#micB').hidden=false;$('#micB').onclick=()=>rec?stopMic():startMi
 /* jets contre la mort */
 function deathSave(c,nat){
   const r=nat?{nat,tot:nat,det:nat+' (dés de la table)'}:rollF('1d20');let t;
-  if(r.nat===20){c.hp=1;c.ds={s:0,f:0};c.conds=c.conds.filter(x=>x!=='Inconscient');t=`20 naturel ! ${c.name} reprend connaissance avec 1 PV.`}
+  if(r.nat===20){ach('saved');c.hp=1;c.ds={s:0,f:0};c.conds=c.conds.filter(x=>x!=='Inconscient');t=`20 naturel ! ${c.name} reprend connaissance avec 1 PV.`}
   else{if(r.tot>=10)c.ds.s++;else c.ds.f+=r.nat===1?2:1;
     if(c.ds.f>=3){c.dead=true;t=`${c.name} : ${r.tot}. Troisième échec… ${c.name} est mort.`}
-    else if(c.ds.s>=3){c.stable=true;t=`${c.name} : ${r.tot}. Troisième réussite : ${c.name} est stable, inconscient mais hors de danger.`}
+    else if(c.ds.s>=3){c.stable=true;ach('saved');t=`${c.name} : ${r.tot}. Troisième réussite : ${c.name} est stable, inconscient mais hors de danger.`}
     else t=`${c.name} : ${r.tot}${r.nat===1?' (1 naturel, deux échecs)':''}. Jets contre la mort : ${c.ds.s} réussite(s), ${c.ds.f} échec(s).`}
   record('Jet contre la mort : '+c.name,r);return t;
 }
@@ -246,6 +259,7 @@ function renderTop(){
   const nx=XPT[Math.min(19,c.lvl)];$('#xpNow').textContent=c.lvl>=20?`${c.xp} XP (maximum)`:`${c.xp} / ${nx} XP`;$('#xpBar').style.width=(c.lvl>=20?100:Math.max(0,Math.min(100,(c.xp-XPT[c.lvl-1])/(nx-XPT[c.lvl-1])*100)))+'%';$('#hdLeft').textContent=`${c.hdLeft} / ${c.lvl} (d${c.hd})`;
   $('#sayT').placeholder=`Que fait ${c.name} ?`;
   $('#rmHero').hidden=S.party.length<2;
+  if(booted&&typeof coinsPc==='function'&&S.party.reduce((a,h)=>a+coinsPc(h),0)>=10000)ach('rich');
 }
 function setCur(i){if(i<0||i>=S.party.length)return;S.cur=i;save();renderSheet();renderFeed()}
 $('#party').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='addHero'){openNew('add');return}setCur(+b.dataset.pc)});
@@ -255,7 +269,7 @@ function renderSheet(){
   $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}" aria-label="Valeur de ${n}"></div>`).join('');
   const PF=['○','●','◆'],PFN=['non maîtrisée','maîtrisée','expertise'];
   $('#sks').innerHTML=SK.map(([n,a])=>{const v=c.sk[n]||0;return`<button class="pf" data-skp="${esc(n)}" aria-label="${esc(n)} : ${PFN[v]}. Changer">${PF[v]}</button><button class="bn" data-rsk="${esc(n)}" aria-label="Lancer ${esc(n)}">${sg(skB(n,a))}</button><span>${esc(n)} <span class="muted small">(${AB.find(x=>x[0]===a)[2]})</span></span>`}).join('');
-  $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><button class="itn" data-wi="${i}"><b>${esc(w.n)}</b></button><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
+  $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a])+(w.b||0),dm=w.s?'':sg(m);return`<div class="wp"><span><button class="itn" data-wi="${i}"><b>${esc(w.n)}</b></button><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
   $('#dsBox').innerHTML=c.hp>0?`<div class="dsmini"><span>Réussites <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.s?'ok':''}"></i>`).join('')}</span></span><span>Échecs <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.f?'ko':''}"></i>`).join('')}</span></span></div>`:dsHtml(c);
   $('#portrait').innerHTML=c.img?`<img src="${c.img}" alt="Portrait de ${esc(c.name)}">`:`<span>${esc(initials(c.name))}</span>`;$('#imgDel').hidden=!c.img;
   $('#conds').innerHTML=c.conds.length?c.conds.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-cd="${i}" aria-label="Retirer l'état ${esc(k)}">✕</button></span>`).join(''):'<span class="muted">Aucun état</span>';
@@ -283,11 +297,11 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.id==='spAdd'){const n=$('#spSel').value;if(n&&!c.spells.includes(n)){c.spells.push(n);save();renderSheet()}return}
   if(b.dataset.rab){const k=b.dataset.rab;record('Test de '+AB.find(x=>x[0]===k)[1],rollF('1d20'+sg(mod(c.ab[k])),advMode));go('dice')}
   if(b.dataset.rsk){const n=b.dataset.rsk,a=SK.find(x=>x[0]===n)[1];record(n,rollF('1d20'+sg(skB(n,a)),advMode));go('dice')}
-  if(b.dataset.wat){const w=c.weapons[+b.dataset.wat];record('Attaque : '+w.n,rollF('1d20'+sg(mod(c.ab[w.a])+pbOf(c.lvl)),advMode));go('dice')}
-  if(b.dataset.wdg){const w=c.weapons[+b.dataset.wdg];const r=rollF(w.d+(w.s?'':sg(mod(c.ab[w.a]))));if(r){record('Dégâts : '+w.n,r);go('dice')}}
+  if(b.dataset.wat){const w=c.weapons[+b.dataset.wat];record('Attaque : '+w.n,rollF('1d20'+sg(mod(c.ab[w.a])+pbOf(c.lvl)+(w.b||0)),advMode));go('dice')}
+  if(b.dataset.wdg){const w=c.weapons[+b.dataset.wdg];const r=rollF(w.d+(w.s?'':sg(mod(c.ab[w.a])+(w.b||0))));if(r){record('Dégâts : '+w.n,r);go('dice')}}
   if(b.dataset.iv){openItem(c.items[+b.dataset.iv]);return}
-  if(b.dataset.wi){const w=c.weapons[+b.dataset.wi];openItem(w.n,`Attaque ${sg(mod(c.ab[w.a])+pbOf(c.lvl))} · Dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))}`);return}
-  if(b.dataset.it){c.items.splice(+b.dataset.it,1);save();renderSheet()}
+  if(b.dataset.wi){const w=c.weapons[+b.dataset.wi];openItem(w.n,`Attaque ${sg(mod(c.ab[w.a])+pbOf(c.lvl)+(w.b||0))} · Dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a])+(w.b||0))}`);return}
+  if(b.dataset.it){loseItem(c,+b.dataset.it);save();renderSheet()}
   if(b.dataset.cd){c.conds.splice(+b.dataset.cd,1);save();renderSheet()}
 });
 /* description d'un objet : note propre au héros (écrite par la table ou le MJ), sinon fiche SRD */
@@ -306,17 +320,17 @@ $('#itAsk').onclick=()=>{if(busy)return;if(!getKey()){$('#itD').close();openSet(
 /* dégâts à un héros : PV temporaires, puis forme sauvage, puis PV ; la concentration demande un JS de Constitution */
 function hurtHero(c,n){n=Math.max(0,Math.round(n));if(!n)return;const total=n;const tmp=Math.min(+c.hpTmp||0,n);c.hpTmp=(+c.hpTmp||0)-tmp;n-=tmp;
   if(c.ws&&n>0){const a=Math.min(c.ws.hp,n);c.ws.hp-=a;const over=n-a;if(c.ws.hp<=0){const b=c.ws.n;c.ws=null;S.story.push({r:'note',t:`${c.name} reprend sa forme normale (la forme de ${b} tombe à 0 PV)${over?` et subit ${over} dégâts de plus`:''}.`})}n=over}
-  c.hp=Math.max(0,c.hp-n);
+  c.hp=Math.max(0,c.hp-n);if(c.hp<=0&&S.combat)S.combat.down=1;
   if(c.conc){if(c.hp<=0)endConc(c,'inconscient');else c.concDC=Math.max(c.concDC||0,10,Math.floor(total/2))}
   if(c.hp<=0&&c.ws)c.ws=null}
-function healHero(c,n){if(c.ws){c.ws.hp=Math.min(c.ws.hpMax,c.ws.hp+n);return}c.hp=Math.min(c.hpMax,c.hp+n)}
+function healHero(c,n){if(c.hp<=0&&!c.ws&&n>0&&!c.dead)ach('saved');if(c.ws){c.ws.hp=Math.min(c.ws.hpMax,c.ws.hp+n);return}c.hp=Math.min(c.hpMax,c.hp+n)}
 function endConc(c,why){if(!c.conc)return;const sp=c.conc.sp;c.conc=null;c.concDC=0;
   if(S.combat&&S.combat.zones)S.combat.zones=S.combat.zones.filter(z=>!(z.by===c.name&&z.conc));
   S.story.push({r:'note',t:`${c.name} perd sa concentration : ${sp} prend fin${why?` (${why})`:''}.`})}
-function gainXp(n,fx,c=C()){
+function gainXp(n,fx,c=C(),quiet){
  c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
   while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con)+((RACES[c.race]||{}).hp||0)+(c.cls==='Ensorceleur'?1:0));c.hpMax+=g;c.hp+=g;c.hdLeft++;
-    fx.push({t:`Niveau ${c.lvl} ! +${g} PV max`,c:'pos'});
+    fx.push({t:`Niveau ${c.lvl} ! +${g} PV max`,c:'pos'});if(!quiet){S.lvlq=S.lvlq||[];S.lvlq.push({n:c.name,l:c.lvl,g});ach('level');if(c.lvl>=5)ach('lvl5')}
     for(const f of (FEATS[c.cls]||[]).filter(f=>f[0]===c.lvl))fx.push({t:`Nouvelle aptitude : ${f[1]}`,c:'pos'});
     if(pbOf(c.lvl)>pbOf(c.lvl-1))fx.push({t:`Bonus de maîtrise ${sg(pbOf(c.lvl))}`,c:'pos'});
     const sm=slotMax(c),pm=slotMax({...c,lvl:c.lvl-1});if(sm.length>pm.length)fx.push({t:`Sorts de niveau ${sm.length} débloqués`,c:'pos'});}
@@ -324,7 +338,8 @@ function gainXp(n,fx,c=C()){
 /* ---------- règles : sauvegardes, classe, magie ---------- */
 const castOf=c=>(CLASSES[c.cls]||{}).cast||{};
 const saveProf=(c,k)=>((CLASSES[c.cls]||{}).sv||[]).includes(k)||(c.cls==='Roublard'&&k==='sag'&&c.lvl>=15)||(c.cls==='Moine'&&c.lvl>=14);
-const svB=(c,k)=>mod(c.ab[k])+(saveProf(c,k)?pbOf(c.lvl):0);
+const magSv=c=>(c.items||[]).reduce((a,t)=>{const i=itemInfo(t);return a+((i&&i.mg&&i.mg.sv)||0)},0);
+const svB=(c,k)=>mod(c.ab[k])+(saveProf(c,k)?pbOf(c.lvl):0)+magSv(c);
 function spellStats(c){const K=castOf(c);if(!K.ab)return null;const m=mod(c.ab[K.ab]),pb=pbOf(c.lvl);
   const lim=K.k==='known'?(KNOWN[c.cls]||[])[c.lvl-1]:Math.max(1,m+(K.t==='half'?Math.floor(c.lvl/2):c.lvl));
   return{ab:K.ab,dc:8+pb+m,atk:pb+m,can:(CANTRIPS[c.cls]||[])[c.lvl-1]||0,lim,k:K.k}}
@@ -397,13 +412,14 @@ $('#imgI').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 $('#imgDel').onclick=()=>{delete C().img;save();renderSheet();renderFeed()};
 $('#cSel').innerHTML=CONDS.map(k=>`<option>${k}</option>`).join('');
 $('#cAdd').onclick=()=>{const c=C(),k=$('#cSel').value;if(!c.conds.includes(k)){c.conds.push(k);save();renderSheet()}};
-$('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').value.trim();if(!v)return;C().items.push(v);$('#itI').value='';save();renderSheet()});
+$('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').value.trim();if(!v)return;const f=gainItem(C(),v);$('#itI').value='';if(f.length)note(`${C().name} : ${f.join(', ')}.`);save();renderSheet()});
 
 /* ---------- journal ---------- */
 function renderJ(){
   renderLore();
   for(const k of ['quest','npc','clue'])
-    $('#l-'+k).innerHTML=S.journal[k].map((x,i)=>`<li class="${x.d?'done':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${esc(x.t)}</span><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`).join('')||'<li class="muted">Rien pour l\'instant</li>';
+    $('#l-'+k).innerHTML=S.journal[k].map((x,i)=>`<li class="${x.d?'done':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${x.h?`<span class="qh">${esc(x.h)}</span> `:''}${esc(x.t)}</span><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`).join('')||'<li class="muted">Rien pour l\'instant</li>';
+  renderAch();renderChron();
   if(document.activeElement!==$('#jNotes'))$('#jNotes').value=S.journal.notes||'';
 }
 $('#jour').addEventListener('submit',e=>{e.preventDefault();const f=e.target,i=f.querySelector('input'),v=i.value.trim();if(!v)return;S.journal[f.dataset.l].push({t:v});i.value='';save();renderJ()});
@@ -454,13 +470,14 @@ function renderFeed(){
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
   }).join('')+(!busy&&S.story.length&&S.story[last].r!=='gm'&&!S.pending.length?`<div class="choices cont"><button data-go="1" class="pri">Le Maître du Jeu continue ▶</button></div>`:'')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
-  $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();
+  if(recapOffer&&!busy){$('#feed').insertAdjacentHTML('afterbegin',`<div class="recap"><b>Bon retour, aventuriers !</b> Envie d'un rappel avant de reprendre ?<div class="choices"><button data-recap="1" class="pri">📜 Précédemment…</button><button data-recap="0">Non merci</button></div></div>`)}
+  $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();ambPlay(ambScene());
   renderCombat();renderShop();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gmBtn(b)});
 /* boutons du Maître du Jeu (jet demandé, choix), partagés par l'aventure et l'écran de combat */
-function gmBtn(b){if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(b.dataset.go){if(!busy)askGM();return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
+function gmBtn(b){if(b.dataset.recap){if(b.dataset.recap==='1'&&!busy){if(getKey())recapGo();else openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.')}else{recapOffer=false;renderFeed()}return true}if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(b.dataset.go){if(!busy)askGM();return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
   let tv=null;if(b.dataset.ckv){const inp=b.closest('.check').querySelector('input');tv=parseInt(inp.value,10);if(!Number.isFinite(tv)){inp.focus();return true}}
   if((b.dataset.ck||b.dataset.ckv)&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){if(tv!=null)tv=Math.max(1,Math.min(20,tv));delete m.ck;S.story.push({r:'roll',t:deathSave(c,tv)});save();renderSheet();askGM();return}}
   if(b.dataset.ckv){const ck=m.ck;S.story.push({r:'roll',t:`${ck.who?ck.who+' : ':''}${ck.label} : ${tv} (dés de la table, total annoncé par le joueur)`});delete m.ck;save();askGM();return}
@@ -500,7 +517,7 @@ function sheetText(c){
   return `${c.name}, ${c.race} ${c.cls} niveau ${c.lvl} (${c.xp} XP), dés de vie restants ${c.hdLeft} d${c.hd}. Passé : ${c.bg}. PV ${c.hp}/${c.hpMax}, CA ${c.ac}, ${c.gold} po, bonus de maîtrise ${sg(pb)}.
 Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).join(', ')}.
 Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a,c))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
-Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))})`).join(', ')}.
+Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb+(w.b||0))}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a])+(w.b||0))}${w.b?', magique':''})`).join(', ')}.
 Inventaire (ce que le héros possède réellement) : ${c.items.map(t=>{const n=(c.inotes||{})[ikey(t)];return n?`${t} [${n.replace(/\n/g,' ')}]`:t}).join(' ; ')||'vide'}. Pièces : ${c.gold} po${c.pa?`, ${c.pa} pa`:''}${c.pc?`, ${c.pc} pc`:''}.
 Vitesse ${c.speed||9} m${c.hpTmp?`, ${c.hpTmp} PV temporaires`:''}${c.align?`, alignement ${c.align}`:''}${c.insp?', a l\'inspiration':''}.${[['Traits',c.pTraits],['Idéaux',c.pIdeals],['Liens',c.pBonds],['Défauts',c.pFlaws]].filter(x=>x[1]).map(x=>` ${x[0]} : ${String(x[1]).replace(/\n/g,' ')}.`).join('')}
 Jets de sauvegarde : ${AB.map(([k,,a])=>`${a} ${sg(svB(c,k))}`).join(', ')}.
@@ -558,7 +575,14 @@ RÈGLES DE MJ :
 - OBJETS ET RESSOURCES : avant de résoudre une action, vérifie dans la fiche du héros qu'il a bien ce qu'il utilise (inventaire, armes, sorts, emplacements de sorts, pièces). S'il veut se servir d'un objet qu'il n'a pas (potion, corde, torche, outils de voleur, flèches…), dis-le-lui en une phrase et laisse-le choisir autre chose ou improviser avec ce qui l'entoure ; un objet banal présent dans la scène peut servir. Les descriptions entre crochets dans l'inventaire font foi (effets, charges). Un objet consommé ou perdu (potion bue, torche brûlée, flèches tirées, corde abandonnée, charge dépensée) est retiré avec "items_remove" ; une dépense d'argent passe par "gold" négatif.
 - MARCHAND : quand les héros entrent chez un marchand, rencontrent un colporteur ou veulent acheter quelque chose, ouvre la boutique dans "shop" : open true, "name" (ex. « Forge de Brann »), "desc" (une phrase : le marchand et son humeur) et "items" : 6 à 15 articles cohérents avec le lieu et le marchand, prix en po selon les règles 5e (0.1 = 1 pa, 0.01 = 1 pc), "qty" (-1 si stock illimité) et "desc" (effet en jeu en une phrase). Ensuite, renvoie "items" vide tant que le stock ne change pas, ou la liste COMPLÈTE si tu changes le stock ou les prix (marchandage réussi, réassort). Les joueurs achètent et vendent eux-mêmes dans l'onglet Marchand : l'application gère l'argent et l'inventaire et te le signale ; ne refais pas ces transactions dans "heroes". Quand les héros quittent la boutique, mets open false. Hors boutique : open false, name "", desc "", items [].
 - RÈGLES 5e : applique les règles officielles (SRD 5.1). Un héros ne lance que les sorts de sa fiche, en dépensant un emplacement du bon niveau (sauf sorts mineurs) ; respecte la concentration, les DD de sorts et les sauvegardes de la fiche, et les aptitudes de classe de son niveau (Rage, Attaque sournoise, Châtiment divin, Second souffle, Forme sauvage…). Pour un sort qui force une sauvegarde, demande le jet de sauvegarde de l'ennemi toi-même ; pour une attaque de sort, demande au héros son jet d'attaque avec son bonus d'attaque de sort.
+- DIALOGUES : écris chaque réplique de PNJ sous la forme **Nom** : « réplique » (le nom en gras, puis la réplique entre guillemets), pour que l'application donne une voix à chaque personnage.
+- "ambiance" : l'ambiance sonore de la scène, parmi ${Object.keys(AMB_N).filter(k=>k!=='combat').join(', ')} ; l'application joue sa propre musique pendant les combats.
+- MOMENTS ÉPIQUES : sur un 20 naturel, un coup fatal ou un 1 naturel, rends le moment mémorable en une phrase (épique, ou drôle pour un 1), sans allonger le récit.
+- QUÊTES PERSONNELLES : tôt dans l'aventure, crée pour chaque héros une quête personnelle liée à son passé, ses liens ou ses défauts (dans "quests" avec "hero" = son nom ; "hero" vide pour une quête du groupe). Fais-les avancer de temps en temps pour que chaque joueur ait son moment.
+- TRÉSORS : quand c'est mérité (boss vaincu, coffre caché, quête accomplie), donne un objet magique de la liste OBJETS MAGIQUES (nom exact dans items_add), adapté au niveau : communs et peu communs aux niveaux 1 à 4, rares ensuite ; l'application applique ses effets (CA, sauvegardes, arme +1).
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.
+
+OBJETS MAGIQUES (nom, rareté) : ${MAGIC.map(m=>`${m.n} (${m.r})`).join(' ; ')}.
 
 BESTIAIRE (nom, FP, XP, CA, PV) : ${MONSTERS.map(m=>`${m.n} (FP ${m.fp}, ${m.xp} XP, CA ${parseInt(m.ca)}, PV ${m.pv})`).join(' ; ')}.`,
   user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
@@ -589,9 +613,9 @@ function heroFx(c,h,fx){
   const tag=S.party.length>1?c.name+' : ':'';const n0=fx.length;
   const hp=Math.round(+h.hp||0);if(hp){const b=c.hp;if(hp<0)hurtHero(c,-hp);else healHero(c,hp);fx.push({t:`${tag}${sg(hp)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0&&b>0)fx.push({t:`${tag}inconscient !`,c:'neg'});if(c.concDC)fx.push({t:`${tag}concentration : JS CON DD ${c.concDC}`,c:'neg'})}
   const g=Math.round(+h.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${tag}${sg(g)} po`,c:g<0?'neg':'pos'})}
-  for(const it of [].concat(h.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:`${tag}objet : ${it}`,c:'pos'})}
+  for(const it of [].concat(h.items_add||[]))if(typeof it==='string'&&it){const f=gainItem(c,it);fx.push({t:`${tag}objet : ${it}`,c:'pos'});for(const t of f)fx.push({t:tag+t,c:'pos'})}
   for(const it of [].concat(h.item_notes||[]))if(it&&it.name&&it.text){c.inotes=c.inotes||{};c.inotes[ikey(it.name)]=String(it.text).slice(0,500)}
-  for(const it of [].concat(h.items_remove||[]))if(typeof it==='string'&&it){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:`${tag}perdu : ${c.items[i]}`,c:'neg'});c.items.splice(i,1)}}
+  for(const it of [].concat(h.items_remove||[]))if(typeof it==='string'&&it){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:`${tag}perdu : ${c.items[i]}`,c:'neg'});loseItem(c,i)}}
   const sm=slotMax(c);for(const l of [].concat(h.slots_used||[])){const k=Math.round(+l)-1;if(k>=0&&k<sm.length&&(c.slotsUsed[k]||0)<sm[k]){c.slotsUsed[k]=(c.slotsUsed[k]||0)+1;fx.push({t:`${tag}sort de niveau ${k+1}`})}}
   for(const k of [].concat(h.conditions_add||[])){const n=CONDS.find(x=>x.toLowerCase()===String(k).toLowerCase().trim())||String(k).trim();if(n&&!c.conds.includes(n)){c.conds.push(n);fx.push({t:`${tag}état : ${n}`,c:'neg'})}}
   for(const k of [].concat(h.conditions_remove||[])){const i=c.conds.findIndex(x=>x.toLowerCase()===String(k).toLowerCase().trim());if(i>=0){fx.push({t:`${tag}n'est plus ${c.conds[i].toLowerCase()}`,c:'pos'});c.conds.splice(i,1)}}
@@ -605,14 +629,14 @@ function applyFx(o){
     if(ex){if(ex.by==='gm')Object.assign(ex,d)}else{S.lore.push({id:Date.now().toString(36)+S.lore.length,by:'gm',name:String(lc.name).slice(0,80),always:false,...d});fx.push({t:'Fiche du monde : '+lc.name})}}
   for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t});fx.push({t:'Nouveau PNJ : '+n.name})}}
   for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl});fx.push({t:'Nouvel indice'})}
-  for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{S.journal.quest.push({t:q.title,d:!!q.done});fx.push({t:'Nouvelle quête'})}}
+  for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{const qh=heroBy(q.hero);S.journal.quest.push({t:q.title,d:!!q.done,h:qh?qh.name:''});fx.push({t:qh?`Quête personnelle de ${qh.name}`:'Nouvelle quête'})}}
   if(typeof o.memory==='string'&&o.memory.trim())S.memory=o.memory.trim().slice(0,4000);
   return fx;
 }
 /* ---------- combat ---------- */
 function updateCombat(cb){
   const was=S.combat.active;
-  if(!cb||!cb.active){if(was){for(const h of S.party){h.conc=null;h.concDC=0}S.combat={active:false,round:0,enemies:[],init:{},pos:{},zones:[]};S.story.push({r:'note',t:'Fin du combat.'})}return}
+  if(!cb||!cb.active){if(was){if((S.combat.enemies||[]).length&&!S.combat.down&&S.combat.enemies.every(e=>e.hp<=0))ach('flawless');for(const h of S.party){h.conc=null;h.concDC=0}S.combat={active:false,round:0,enemies:[],init:{},pos:{},zones:[]};S.story.push({r:'note',t:'Fin du combat.'})}return}
   if(!was){S.combat.start=S.story.length;S.combat.turn='';S.combat.obs={};S.combat.zones=[]}
   if(!S.combat.zones)S.combat.zones=[];
   for(const z of [].concat(cb.effects_add||[]).filter(z=>z&&z.spell).slice(0,6)){const cells=[];const x0=Math.max(0,Math.round(+z.x||0)),y0=Math.max(0,Math.round(+z.y||0));for(let x=x0;x<Math.min(GW,x0+Math.max(1,Math.round(+z.w||1)));x++)for(let y=y0;y<Math.min(GH,y0+Math.max(1,Math.round(+z.h||1)));y++)cells.push(x+','+y);
@@ -622,8 +646,10 @@ function updateCombat(cb){
   if(ob.length){const O={};for(const o of ob.slice(0,60)){const x0=Math.max(0,Math.round(+o.x||0)),y0=Math.max(0,Math.round(+o.y||0)),w=Math.max(1,Math.min(GW,Math.round(+o.w||1))),h=Math.max(1,Math.min(GH,Math.round(+o.h||1)));
     for(let x=x0;x<Math.min(GW,x0+w);x++)for(let y=y0;y<Math.min(GH,y0+h);y++)O[x+','+y]=o.type}S.combat.obs=O}
   if(!S.combat.obs)S.combat.obs={};
+  const prevHp={};for(const e of S.combat.enemies||[])prevHp[e.name]=e.hp;
   S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
   S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),...(()=>{const m=monFind(e.monster)||monFind(e.name);return {monster:m?m.n:'',hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||(m?m.pv:1))),ac:Math.round(+e.ac||(m?parseInt(m.ca):10))}})(),init:Math.round(+e.init||0),conds:[].concat(e.conditions||[]).filter(x=>typeof x==='string').slice(0,8)}));
+  for(const e of S.combat.enemies)if(e.hp<=0&&prevHp[e.name]>0)onKill(e);
   const P=S.combat.pos=S.combat.pos||{};const cl=v=>(n,m)=>Math.max(0,Math.min(m-1,Math.round(+n||0)));const cx=cl(),cy=cl();
   for(const e of [].concat(cb.enemies||[]))if(e&&e.name&&(e.x||e.y))P[e.name]=[cx(e.x,GW),cy(e.y,GH)];
   for(const h of [].concat(cb.heroes_pos||[])){const hh=heroBy(h&&h.name);if(hh&&(h.x||h.y))P[hh.name]=[cx(h.x,GW),cy(h.y,GH)]}
@@ -693,7 +719,7 @@ function castSpell(h,sp,lvl,tg,zone){const x=spellBy(sp)||{l:+lvl||0,c:0};lvl=x.
   if(lvl){const sm=slotMax(h);if((sm[lvl-1]||0)-(h.slotsUsed[lvl-1]||0)<=0){$('#cbMsg')&&($('#cbMsg').textContent=`Plus d'emplacement de niveau ${lvl}.`);return false}h.slotsUsed[lvl-1]=(h.slotsUsed[lvl-1]||0)+1}
   let prev='';if(x.c){if(h.conc){prev=h.conc.sp;endConc(h,'nouveau sort de concentration');S.story.pop()}h.conc={sp,lvl};h.concDC=0}
   const st=spellStats(h),d=AREA[sp];let zt='';
-  if(zone){const P=S.combat.pos||{};if(d&&d.p){S.combat.zones=S.combat.zones||[];S.combat.zones.push({id:Date.now(),sp,by:h.name,cells:d.s==='aura'?[]:zone.cells,follow:d.s==='aura'?h.name:'',conc:!!x.c,tp:d.tp||'magie',e:d.e||''})}
+  if(zone){ach('zone');const P=S.combat.pos||{};if(d&&d.p){S.combat.zones=S.combat.zones||[];S.combat.zones.push({id:Date.now(),sp,by:h.name,cells:d.s==='aura'?[]:zone.cells,follow:d.s==='aura'?h.name:'',conc:!!x.c,tp:d.tp||'magie',e:d.e||''})}
     zt=` : zone ${d.s==='aura'?`autour de ${h.name}`:`cases ${runs(zone.cells)}`} ; créatures prises dedans : ${zone.hits.join(', ')||'aucune'}`}
   const txt=`${h.name} lance ${sp}${lvl>x.l?` au niveau ${lvl}`:''}${!zone&&tg?` sur ${tg}`:''}${zt}.${lvl?` (Emplacement de niveau ${lvl} déjà décompté par l'application.)`:''}${prev?` (Fin de la concentration sur ${prev}.)`:''}${st?` DD des sorts ${st.dc}, attaque de sort ${sg(st.atk)}.`:''}`;
   save();send(txt);return true}
@@ -768,7 +794,7 @@ function actPanel(t){if(!t)return '';
   const foes=S.combat.enemies.filter(e=>e.hp>0).map(e=>{const d=distM(me,P[e.name]),c=coverBetween(me,P[e.name]);return `<option value="${esc(e.name)}">${esc(e.name)}${d!=null?` · ${String(d).replace('.',',')} m`:''}${c?` · abri ${c}`:''}</option>`}).join('');
   const allies=S.party.filter(x=>x!==h&&!x.dead).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
   const st=spellStats(h),sm=slotMax(h),free=l=>(sm[l-1]||0)-Math.min(sm[l-1]||0,h.slotsUsed[l-1]||0),beast=h.ws&&monFind(h.ws.n);
-  const ws=beast?beastAtks(h).map((t,i)=>`<option value="b:${i}">${esc(t.split(' : ')[0])} (${esc((t.match(/\+\d+/)||[''])[0])}, ${esc((t.match(/\((\d+d\d+[^)]*)\)/)||['',''])[1])})</option>`).join(''):h.weapons.map(w=>`<option value="w:${esc(w.n)}">${esc(w.n)} (${sg(mod(h.ab[w.a])+pbOf(h.lvl))}, ${esc(w.d)})</option>`).join('');
+  const ws=beast?beastAtks(h).map((t,i)=>`<option value="b:${i}">${esc(t.split(' : ')[0])} (${esc((t.match(/\+\d+/)||[''])[0])}, ${esc((t.match(/\((\d+d\d+[^)]*)\)/)||['',''])[1])})</option>`).join(''):h.weapons.map(w=>`<option value="w:${esc(w.n)}">${esc(w.n)} (${sg(mod(h.ab[w.a])+pbOf(h.lvl)+(w.b||0))}, ${esc(w.d)}${w.b?sg(w.b):''})</option>`).join('');
   const sp=beast&&h.lvl<18?'':(h.spells||[]).map(n=>{const x=spellBy(n);const ok=!x||!x.l||[...Array(10).keys()].some(l=>l>=x.l&&free(l)>0);return `<option value="s:${esc(n)}"${ok?'':' disabled'}>${esc(n)}${x?(x.l?` (niv. ${x.l}${AREA[n]?', zone':''})`:' (mineur)'):''}${ok?'':' — plus d\'emplacement'}</option>`}).join('');
   const wv=actSel.h===h.name&&actSel.w?actSel.w:'',tv=actSel.h===h.name?actSel.t:'';
   const sel=(html,v)=>v?html.replace(`value="${esc(v)}"`,`value="${esc(v)}" selected`):html;
@@ -778,7 +804,7 @@ function actPanel(t){if(!t)return '';
   const spInfo=spx?`<p class="spinf"><b>${esc(spx.n)}</b> · ${esc(spx.t)} · ${esc(spx.p)} · ${esc(spx.d)}${spx.c?' · <b>concentration</b>':''}<br>${esc(spx.x)}</p>`:'';
   const concL=h.conc?`<p class="concl">🔮 Concentration : <b>${esc(h.conc.sp)}</b> <button data-act="concEnd">Arrêter</button></p>`:'';
   const wsL=h.ws?`<p class="concl">🐺 Forme sauvage : <b>${esc(h.ws.n)}</b> · PV ${h.ws.hp}/${h.ws.hpMax} <button data-act="wsEnd">Reprendre sa forme</button></p>`:(/druide/i.test(h.cls)&&h.lvl>=2?`<div class="row wsr"><label class="lab" style="flex:1">Forme sauvage (${Math.max(0,2-(h.wsUsed||0))}/2)<select id="aB">${wsBeasts(h).map(m=>`<option>${esc(m.n)}</option>`).join('')}</select></label><button data-act="ws"${(h.wsUsed||0)>=2?' disabled':''}>Se transformer</button></div>`:'');
-  return `<div class="card tight acts"><h3>Que fait ${esc(h.name)} ?</h3>${concL}${wsL}
+  return `<div class="card tight acts"><h3>Que fait ${esc(h.name)} ? <button class="tipb" data-act="tips">💡 Mes options</button></h3>${concL}${wsL}
     <div class="arow"><label class="lab">Avec<select id="aW">${sel(ws,wv)}${sp?`<optgroup label="Sorts${st?` (DD ${st.dc}, attaque ${sg(st.atk)})`:''}">${sel(sp,wv)}</optgroup>`:''}</select></label>
       <label class="lab">Cible<select id="aT"${ar?' disabled':''}>${sel(foes||'<option value="">Aucun ennemi debout</option>',tv)}${allies?`<optgroup label="Alliés">${sel(allies,tv)}</optgroup><option value="${esc(h.name)}"${tv===h.name?' selected':''}>${esc(h.name)} (lui-même)</option>`:`<option value="${esc(h.name)}"${tv===h.name?' selected':''}>${esc(h.name)} (lui-même)</option>`}</select></label></div>
     ${lv.length?`<label class="lab">Niveau du sort <select id="aL">${lv.map(l=>`<option value="${l}"${+actSel.l===l?' selected':''}>Niveau ${l}${l>spx.l?' (amélioré)':''} · ${free(l)} emplacement${free(l)>1?'s':''}</option>`).join('')}</select></label>`:''}
@@ -786,12 +812,12 @@ function actPanel(t){if(!t)return '';
     <div class="abtn"><button class="pri" data-act="atk">${ar?'🎯 Placer la zone':cur.startsWith('s:')?'✨ Lancer le sort':'⚔️ Attaquer'}</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
     <form id="aF" class="row"><input id="aX" placeholder="Autre chose (ex. je renverse la table)" aria-label="Autre action" style="flex:1"><button>Envoyer</button></form>
     <p class="muted small" id="cbMsg" aria-live="polite"></p></div>`}
-function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont vaincus.');return}const t=turnOf();if(!t)return;
+function doAct(k){if(k==='tips'){const t=turnOf();openTips(t&&heroBy(t.n)||C());return}if(busy)return;if(k==='win'){endFight('Tous les ennemis sont vaincus.');return}const t=turnOf();if(!t)return;
   if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',h:1,t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
   const h=heroBy(t.n);if(!h)return;const w=($('#aW')||{}).value||'',tg=($('#aT')||{}).value||'';const P=S.combat.pos||{};
   if(k==='concEnd'){endConc(h,'arrêtée volontairement');save();renderSheet();renderFeed();return}
   if(k==='wsEnd'){h.ws=null;cNote(`${h.name} reprend sa forme normale.`);return}
-  if(k==='ws'){const m=monFind(($('#aB')||{}).value);if(!m||(h.wsUsed||0)>=2)return;h.ws={n:m.n,hp:m.pv,hpMax:m.pv};h.wsUsed=(h.wsUsed||0)+1;save();send(`${h.name} utilise Forme sauvage et se transforme en ${m.n} (PV ${m.pv}, CA ${parseInt(m.ca)}).`);return}
+  if(k==='ws'){const m=monFind(($('#aB')||{}).value);if(!m||(h.wsUsed||0)>=2)return;h.ws={n:m.n,hp:m.pv,hpMax:m.pv};h.wsUsed=(h.wsUsed||0)+1;ach('wild');save();send(`${h.name} utilise Forme sauvage et se transforme en ${m.n} (PV ${m.pv}, CA ${parseInt(m.ca)}).`);return}
   if(k==='atk'&&w.startsWith('s:')){const sp=w.slice(2),d=AREA[sp];const lvl=+(($('#aL')||{}).value||0);
     if(d){placing={sp,lvl,by:h.name,d,a:null,b:null};pick=null;renderCombatPage();$('.plc')&&$('.plc').scrollIntoView({block:'center',behavior:'smooth'});return}
     castSpell(h,sp,lvl,tg);actSel={};return}
@@ -842,20 +868,20 @@ $('#shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.dataset.shw){shopWho=b.dataset.shw;const h=heroBy(shopWho);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderShop();return}
   const c=heroBy(shopWho)||C();
   if(b.dataset.buy){const it=S.shop.items[+b.dataset.buy];if(!it||it.qty===0)return;const cost=Math.round(it.price*100),p=coinsPc(c);if(cost>p)return;
-    setCoins(c,p-cost);c.items.push(it.name);{const inf=itemInfo(it.name),d=inf&&/^Arme/.test(inf.x)&&inf.x.match(/(\d+d\d+)/);
+    setCoins(c,p-cost);ach('shop');gainItem(c,it.name);{const inf=itemInfo(it.name),d=!(inf&&inf.mg)&&inf&&/^Arme/.test(inf.x)&&inf.x.match(/(\d+d\d+)/);
       if(d&&!c.weapons.some(w=>norm(w.n)===norm(it.name))){const fin=/finesse/i.test(inf.x),dist=/à distance/.test(inf.x);c.weapons.push({n:it.name,a:dist||(fin&&mod(c.ab.dex)>mod(c.ab.for))?'dex':'for',d:d[1]})}}if(it.desc&&!itemInfo(it.name)){c.inotes=c.inotes||{};c.inotes[ikey(it.name)]=it.desc}if(it.qty>0)it.qty--;
     shopNote(`${c.name} achète ${it.name} pour ${fmtPrice(it.price)}.`);return}
   if(b.dataset.sell){const i=+b.dataset.sell,t=c.items[i],pr=priceOf(t);if(t==null||pr==null)return;const v=Math.max(1,Math.round(pr*50));
-    ask(`Vendre « ${t} » ?`,`Le marchand en donne ${fmtPrice(v/100)}.`,()=>{c.items.splice(i,1);if(!c.items.some(x=>norm(x)===norm(t)))c.weapons=c.weapons.filter(w=>norm(w.n)!==norm(t));setCoins(c,coinsPc(c)+v);shopNote(`${c.name} vend ${t} pour ${fmtPrice(v/100)}.`)});return}
+    ask(`Vendre « ${t} » ?`,`Le marchand en donne ${fmtPrice(v/100)}.`,()=>{loseItem(c,i);if(!c.items.some(x=>norm(x)===norm(t)))c.weapons=c.weapons.filter(w=>norm(w.n)!==norm(t));setCoins(c,coinsPc(c)+v);shopNote(`${c.name} vend ${t} pour ${fmtPrice(v/100)}.`)});return}
   if(b.dataset.offer){const t=c.items[+b.dataset.offer];if(t!=null){go('adv');send(`${c.name} propose de vendre ${t} au marchand. Combien m'en offres-tu ?`)}return}
-  if(b.dataset.hag){const it=S.shop.items[+b.dataset.hag];if(it){go('adv');send(`${c.name} marchande le prix de ${it.name} (${fmtPrice(it.price)}).`)}return}
+  if(b.dataset.hag){const it=S.shop.items[+b.dataset.hag];if(it){ach('haggle');go('adv');send(`${c.name} marchande le prix de ${it.name} (${fmtPrice(it.price)}).`)}return}
   if(b.id==='shClose'){ask('Quitter la boutique ?','La page Marchand se ferme ; le Maître du Jeu en sera informé.',()=>{S.shop={open:false,name:'',desc:'',items:[]};shopNote('Les héros quittent la boutique.')});return}
 });
 const monOf=n=>{const e=S.combat.enemies.find(o=>o.name===n);return e&&(monFind(e.monster)||monFind(e.name))};
 /* jets de concentration en attente (après des dégâts) */
 function concHtml(){return S.party.filter(c=>c.conc&&c.concDC).map(c=>`<div class="card tight conck" data-ch="${esc(c.name)}"><p>🔮 <b>${esc(c.name)}</b> a été touché : jet de sauvegarde de <b>Constitution DD ${c.concDC}</b> (${sg(svB(c,'con'))}) pour garder <b>${esc(c.conc.sp)}</b>.</p>
   <div class="row"><button class="pri" data-cc="roll">🎲 Lancer ici</button><input type="number" inputmode="numeric" placeholder="Total" aria-label="Total des dés de la table" style="width:90px"><button data-cc="val">Valider</button></div></div>`).join('')}
-function concRes(c,tot){const dc=c.concDC;c.concDC=0;if(tot>=dc){S.story.push({r:'note',t:`${c.name} garde sa concentration sur ${c.conc.sp} (JS de Constitution ${tot} contre DD ${dc}).`})}else endConc(c,`JS de Constitution raté : ${tot} contre DD ${dc}`);save();renderSheet();renderFeed()}
+function concRes(c,tot){const dc=c.concDC;c.concDC=0;if(tot>=dc){ach('conc');S.story.push({r:'note',t:`${c.name} garde sa concentration sur ${c.conc.sp} (JS de Constitution ${tot} contre DD ${dc}).`})}else endConc(c,`JS de Constitution raté : ${tot} contre DD ${dc}`);save();renderSheet();renderFeed()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;const box=b.closest('.conck'),c=heroBy(box.dataset.ch);if(!c||!c.concDC)return;
   if(b.dataset.cc==='roll'){const r=rollF('1d20'+sg(svB(c,'con')),advMode);record(`Concentration : ${c.name}`,r);concRes(c,r.tot)}
   else{const v=parseInt(box.querySelector('input').value,10);if(Number.isFinite(v))concRes(c,v);else box.querySelector('input').focus()}});
@@ -895,7 +921,7 @@ $('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.dataset.csel){selC=selC===b.dataset.csel?null:b.dataset.csel;renderCombatPage();return}
   const x=order().find(o=>o.n===selC);if(!x)return;const h=x.hero?heroBy(x.n):null,en=h?null:S.combat.enemies.find(o=>o.name===x.n);const tgt=h||en;
   const amt=Math.max(0,+($('#cdAmt')||{}).value||0);
-  if(b.dataset.cdmg){if(h)hurtHero(h,amt);else tgt.hp=Math.max(0,tgt.hp-amt);const hv=h&&h.ws?h.ws:tgt;cNote(`${x.n} subit ${amt} dégâts (PV ${hv.hp}/${hv.hpMax}).${tgt.hp<=0?(h?` ${x.n} tombe à 0 PV !`:` ${x.n} est vaincu.`):''}`);return}
+  if(b.dataset.cdmg){if(h)hurtHero(h,amt);else{const was=tgt.hp;tgt.hp=Math.max(0,tgt.hp-amt);if(was>0&&tgt.hp<=0)onKill(tgt)}const hv=h&&h.ws?h.ws:tgt;cNote(`${x.n} subit ${amt} dégâts (PV ${hv.hp}/${hv.hpMax}).${tgt.hp<=0?(h?` ${x.n} tombe à 0 PV !`:` ${x.n} est vaincu.`):''}`);return}
   if(b.dataset.cheal){if(h)healHero(h,amt);else tgt.hp=Math.min(tgt.hpMax,tgt.hp+amt);const hv=h&&h.ws?h.ws:tgt;cNote(`${x.n} récupère ${amt} PV (PV ${hv.hp}/${hv.hpMax}).`);return}
   if(b.dataset.csave){const iv=+$('#cdIni').value;if(h)S.combat.init[h.name]=iv;else{en.init=iv;const ac=+(($('#cdAc')||{}).value);if(ac>0)en.ac=ac}cNote(`${x.n} : initiative ${iv}${en?`, CA ${en.ac}`:''}.`);return}
   if(b.dataset.cadd){const k=$('#cdCond').value;tgt.conds=tgt.conds||[];if(!tgt.conds.includes(k)){tgt.conds.push(k);cNote(`${x.n} est maintenant : ${k}.`)}return}
@@ -952,7 +978,8 @@ const SCHEMA=obj({
   lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},
   npcs:{type:'array',items:obj({name:str,note:str})},
   clues:{type:'array',items:str},
-  quests:{type:'array',items:obj({title:str,done:{type:'boolean'}})},
+  quests:{type:'array',items:obj({title:str,done:{type:'boolean'},hero:str})},
+  ambiance:{type:'string',enum:Object.keys(AMB_N)},
   shop:obj({open:{type:'boolean'},name:str,desc:str,items:{type:'array',items:obj({name:str,price:num,qty:int,desc:str})}}),
   choices:{type:'array',items:str}
 });
@@ -1035,12 +1062,14 @@ async function askGM(){
     const ck=c&&c.needed&&c.label?{who:heroBy(c.who)?heroBy(c.who).name:'',label:String(c.label),dice:rollF(c.dice||'1d20')?String(c.dice||'1d20'):'1d20',bonus:Math.round(+c.bonus||0),dc:c.dc>0?Math.round(+c.dc):null}:null;
     const fx=applyFx(o);
     if(o.location&&o.location!=='autre'&&placeN(o.location)){if(o.location!==S.map.at&&!S.map.seen.includes(o.location))fx.push({t:'Nouveau lieu : '+placeN(o.location)});S.map.at=o.location;if(!S.map.seen.includes(o.location))S.map.seen.push(o.location)}
-    updateCombat(o.combat);updateShop(o.shop);
+    updateCombat(o.combat);updateShop(o.shop);if(o.ambiance&&AMB_N[o.ambiance])S.amb=o.ambiance;
+    if(S.chronNext){const cn=S.chronNext;S.chronNext=null;S.chron=S.chron||[];S.chron.push({at:Date.now(),t:String(o.narration),mvp:cn.mvp,kills:cn.kills,crits:cn.crits});const mh=heroBy(cn.mvp);if(mh)mh.insp=true;S.sess={};ach('session');fx.push({t:'Chronique ajoutée au Journal',c:'pos'})}
     S.story.push({r:'gm',t:String(o.narration),fx,ck,ch:ck?[]:[].concat(o.choices||[]).filter(x=>typeof x==='string').slice(0,4)});
     if(S.combat.active){const t=order().find(x=>norm(x.n)===norm(o.next))||order().find(x=>ck&&ck.who&&x.n===ck.who);if(t)S.combat.turn=t.n}
     const nx=ck&&ck.who?heroBy(ck.who):heroBy(o.next);if(nx)S.cur=S.party.indexOf(nx);
     save();renderSheet();renderJ();renderMap();
     if(SET.voice)speak(String(o.narration));
+    setTimeout(nextLevelUp,400);
   }else{$('#aiNote').textContent=(err||'Réponse illisible du Maître du Jeu.')+' Touchez « Relancer » pour réessayer.';showRetry(true)}
   if(o&&o.narration)updNote();
   renderFeed();
@@ -1055,13 +1084,13 @@ function renderCamps(){
   $('#camps').innerHTML=IDX.list.slice().sort((a,b)=>b.at-a.at).map(x=>`<li${x.id===IDX.cur?' class="cur"':''}><span>${esc(x.name||'Partie')}<br><small class="muted">${x.id===IDX.cur?'Partie en cours':new Date(x.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small></span>${x.id===IDX.cur?'':`<button data-load="${esc(x.id)}">Reprendre</button><button class="x" data-delc="${esc(x.id)}" aria-label="Supprimer cette partie">✕</button>`}</li>`).join('');
   $('#useT').textContent=ART?`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu.`:`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
 }
-function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#bChk').checked=SET.big;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
+function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#ambV').value=SET.ambV??.6;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#bChk').checked=SET.big;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
 $('#camps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.load){loadCamp(b.dataset.load);$('#setD').close()}
   if(b.dataset.delc){const id=b.dataset.delc;delete MEM[id];dbDel(id);IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
 function loadCamp(id){let v=readCamp(id);
   if(!v||!(v.party||v.char)){$('#setMsg').textContent='Cette partie est illisible.';return}
-  save();IDX.cur=id;S=v;migrate();save();showRetry(false);lastCost=null;updNote();renderAll();go('adv')}
+  IDX.cur!==id&&save();IDX.cur=id;S=v;migrate();checkRecap();save();showRetry(false);lastCost=null;updNote();renderAll();go('adv')}
 function newCamp(st){save();const id=Date.now().toString(36);IDX.list.push({id,name:'',at:Date.now()});IDX.cur=id;S=st;save()}
 $('#setB').onclick=()=>openSet();
 $('#setTop').onclick=()=>openSet();
@@ -1088,11 +1117,11 @@ let newMode='new';
 function openNew(mode){if(busy)return;newMode=mode;$('#nN').value='';$('#nB').value='';$('#nL').value='';$('#nH').value='';$('#nA').value='';$('#nMore').hidden=mode!=='add';$('#nL').placeholder=mode==='add'?String(Math.max(...S.party.map(h=>h.lvl))):'1';$('#nR').value='Humain';$('#nC').value='Guerrier';
   $('#newT').textContent=mode==='add'?'Ajouter un héros':'Nouvelle partie';
   $('#newP').textContent=mode==='add'?'Un nouveau joueur rejoint la table. Son héros arrive au niveau du groupe et entre dans l\'histoire au prochain tour.':'Créez le premier héros et choisissez l\'aventure. La partie en cours reste sauvegardée : vous la retrouverez dans Réglages, Mes parties. Ajoutez ensuite les autres joueurs avec « + Héros ».';
-  $('#nOk').textContent=mode==='add'?'Ajouter au groupe':"Commencer l'aventure";$('#scnBox').hidden=mode==='add';$('#nS').value='brume';$('#nPitch').value='';$('#pitchBox').hidden=true;preview();$('#newD').showModal()}
+  $('#nOk').textContent=mode==='add'?'Ajouter au groupe':"Commencer l'aventure";$('#scnBox').hidden=mode==='add';$('#quickBox').hidden=mode==='add';$('#nS').value='brume';$('#nPitch').value='';$('#pitchBox').hidden=true;preview();$('#newD').showModal()}
 $('#nS').onchange=()=>{$('#pitchBox').hidden=$('#nS').value!=='libre'};
 $('#newB').onclick=()=>openNew('new');
 $('#nNo').onclick=()=>$('#newD').close();
-function paper(c,lvl){const L=Math.max(1,Math.min(20,parseInt($('#nL').value,10)||lvl||1));const fx=[];if(L>1)gainXp(XPT[L-1],fx,c);
+function paper(c,lvl){const L=Math.max(1,Math.min(20,parseInt($('#nL').value,10)||lvl||1));const fx=[];if(L>1)gainXp(XPT[L-1],fx,c,true);
   const H=parseInt($('#nH').value,10),A=parseInt($('#nA').value,10);if(H>0)c.hpMax=H;if(A>0)c.ac=A;c.hp=c.hpMax;c.hdLeft=c.lvl;return c}
 function addHero(){const name=$('#nN').value.trim()||'Aventurier';let nm=name,k=2;while(heroBy(nm))nm=name+' '+k++;
   const c=paper(buildChar(nm,$('#nR').value,$('#nC').value,$('#nB').value.trim()),Math.max(...S.party.map(h=>h.lvl)));
@@ -1103,6 +1132,144 @@ $('#nOk').onclick=()=>{const name=$('#nN').value.trim()||'Aventurier';
   const sc=$('#nS').value==='libre'?{type:'libre',pitch:$('#nPitch').value.trim().slice(0,1500)}:{type:'brume'};
   newCamp(fresh(paper(buildChar(name,$('#nR').value,$('#nC').value,$('#nB').value.trim())),sc));$('#newD').close();showRetry(false);lastCost=null;updNote();renderAll();go('adv');window.scrollTo(0,0);
   if(sc.type==='libre'){if(getKey())askGM();else openSet("Ajoutez votre clé API Claude : le Maître du Jeu va écrire la scène d'ouverture.")}};
+
+/* ================= plaisir de jeu ================= */
+/* ---------- ambiance sonore générée (aucun fichier) ---------- */
+function noiseBuf(type){const c=ambCtx,len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);let l=0,p0=0,p1=0,p2=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;if(type==='brown'){l=(l+0.02*w)/1.02;d[i]=l*3.5}else if(type==='pink'){p0=.997*p0+.029*w;p1=.985*p1+.032*w;p2=.95*p2+.048*w;d[i]=(p0+p1+p2+w*.1)*.6}else d[i]=w}return b}
+function aNoise(type,filt,freq,q,gain){const c=ambCtx,s=c.createBufferSource();s.buffer=noiseBuf(type);s.loop=true;const f=c.createBiquadFilter();f.type=filt;f.frequency.value=freq;f.Q.value=q||.7;const g=c.createGain();g.gain.value=gain;s.connect(f).connect(g).connect(ambOut);s.start();ambNodes.push(s,f,g);return{f,g}}
+function aDrone(freq,gain){const c=ambCtx,o=c.createOscillator();o.frequency.value=freq;const g=c.createGain();g.gain.value=gain;o.connect(g).connect(ambOut);o.start();ambNodes.push(o,g)}
+function aEvery(ms,jit,fn){const sc=ambCur;const loop=()=>{ambTimers.push(setTimeout(()=>{if(ambCur!==sc||!ambOut)return;try{fn()}catch(e){}loop()},ms+Math.random()*jit))};loop()}
+function blip(freq,dur,gain,type='sine',slide=0,out){out=out||ambOut;if(!out)return;const c=out.context,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq*slide),t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(out);o.start(t);o.stop(t+dur+.05)}
+function burst(gain,len,freq,filt='highpass'){const c=ambCtx,t=c.currentTime,s=c.createBufferSource(),b=c.createBuffer(1,Math.max(1,c.sampleRate*len),c.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;s.buffer=b;const f=c.createBiquadFilter();f.type=filt;f.frequency.value=freq;const g=c.createGain();g.gain.value=gain;s.connect(f).connect(g).connect(ambOut);s.start(t)}
+function ambStop(){for(const t of ambTimers)clearTimeout(t);ambTimers=[];if(ambOut){const o=ambOut,ns=ambNodes;try{o.gain.setTargetAtTime(0,ambCtx.currentTime,.4)}catch(e){}
+  setTimeout(()=>{for(const n of ns){try{n.stop&&n.stop()}catch(e){}try{n.disconnect()}catch(e){}}try{o.disconnect()}catch(e){}},1800)}ambNodes=[];ambOut=null}
+const AMB={
+ taverne(){aNoise('pink','bandpass',480,.6,.5);aNoise('brown','lowpass',260,.7,.25);aEvery(1500,3500,()=>blip(2300+Math.random()*1900,.3,.04,'triangle'));
+   aEvery(2600,2600,()=>{const n=[196,220,247,262,294,330,392],b=n[Math.floor(Math.random()*n.length)];blip(b,1.1,.05,'triangle');setTimeout(()=>blip(b*1.5,.9,.035,'triangle'),260);setTimeout(()=>blip(b*2,.7,.025,'triangle'),520)})},
+ foret(){const w=aNoise('pink','bandpass',600,.5,.25);aEvery(2500,5000,()=>{const f=2500+Math.random()*2200;blip(f,.12,.05,'sine',1.4);setTimeout(()=>blip(f*1.12,.1,.04,'sine',1.3),150);setTimeout(()=>blip(f*.95,.14,.035,'sine',1.25),330)});
+   aEvery(4000,3000,()=>w.f.frequency.setTargetAtTime(350+Math.random()*700,ambCtx.currentTime,2))},
+ pluie(){aNoise('white','highpass',1000,.5,.12);aNoise('pink','lowpass',2500,.5,.3);aEvery(120,300,()=>burst(.05,.02,2500));aEvery(14000,16000,()=>burst(.5,2.8,140,'lowpass'))},
+ donjon(){aDrone(55,.07);aDrone(55.6,.05);aNoise('brown','lowpass',180,.7,.3);aEvery(2200,5000,()=>blip(1100+Math.random()*700,.35,.06,'sine',.35));aEvery(9000,12000,()=>blip(82,3,.05,'sawtooth',.9))},
+ ville(){aNoise('pink','bandpass',650,.5,.4);aEvery(2500,5000,()=>blip(2800+Math.random()*1500,.1,.03,'sine',1.3));aEvery(1400,2600,()=>burst(.06,.05,900,'bandpass'));aEvery(15000,15000,()=>{blip(660,2.6,.05);blip(990,2.2,.02)})},
+ nuit(){aNoise('pink','bandpass',380,.5,.12);aEvery(500,900,()=>{for(let k=0;k<3;k++)setTimeout(()=>blip(4300,.045,.02),k*65)});aEvery(7000,9000,()=>{blip(380,.5,.05,'sine',.92);setTimeout(()=>blip(330,.7,.05,'sine',.92),600)})},
+ feu(){aNoise('brown','lowpass',240,.7,.45);aEvery(70,240,()=>burst(.04+Math.random()*.1,.02+Math.random()*.03,1500+Math.random()*2000))},
+ combat(){aDrone(73.4,.06);aDrone(110,.035);aEvery(640,0,()=>{blip(95,.35,.4,'sine',.4);setTimeout(()=>blip(95,.22,.22,'sine',.4),320)});
+   aEvery(2560,0,()=>{const n=[220,262,247,196];let k=0;for(const f of n)setTimeout(()=>blip(f,.3,.05,'sawtooth',.99),(k++)*160)});aEvery(1280,0,()=>burst(.08,.08,3000))},
+};
+function ambScene(){return S.combat&&S.combat.active?'combat':(S.amb||'calme')}
+function ambPlay(sc){if(!SET.amb||!sc||sc==='calme'||!AMB[sc]){ambStop();ambCur='';renderAmb();return}if(sc===ambCur&&ambOut)return;
+  try{ambCtx=ambCtx||new (window.AudioContext||window.webkitAudioContext)();if(ambCtx.state==='suspended')ambCtx.resume()}catch(e){return}
+  ambStop();ambCur=sc;ambOut=ambCtx.createGain();ambOut.gain.value=0;ambOut.connect(ambCtx.destination);ambOut.gain.setTargetAtTime(.5*(SET.ambV??.6),ambCtx.currentTime,1.2);AMB[sc]();renderAmb()}
+function renderAmb(){const b=$('#ambB');if(!b)return;b.textContent=SET.amb?`🔊 ${AMB_N[ambCur]||'Ambiance'}`:'🔈 Ambiance';b.setAttribute('aria-pressed',String(!!SET.amb));b.title=SET.amb?'Couper l\'ambiance sonore':'Jouer l\'ambiance sonore de la scène'}
+$('#ambB').onclick=()=>{SET.amb=!SET.amb;saveSet();ambPlay(ambScene());if(SET.amb&&ambScene()==='calme')toast('🔊 Ambiance activée','Le Maître du Jeu choisira le son de la prochaine scène.')};
+$('#ambV').addEventListener('input',e=>{SET.ambV=+e.target.value;saveSet();if(ambOut&&ambCtx)ambOut.gain.setTargetAtTime(.5*SET.ambV,ambCtx.currentTime,.2)});
+
+/* ---------- succès, coups fatals, moments épiques ---------- */
+function toast(t,sub){const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.innerHTML=`<b>${esc(t)}</b>${sub?`<span>${esc(sub)}</span>`:''}`;
+  document.body.appendChild(el);setTimeout(()=>el.classList.add('out'),3800);setTimeout(()=>el.remove(),4500)}
+function ach(id){S.ach=S.ach||{};if(S.ach[id])return;const a=ACH.find(x=>x[0]===id);if(!a)return;S.ach[id]=Date.now();save();fanfare(1);toast(`🏆 Succès : ${a[1]}`,a[2]);if(typeof renderAch==='function')renderAch()}
+function fanfare(small){if(!SET.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const n=small?[523,659,784]:[392,523,659,784,1047];n.forEach((f,i)=>setTimeout(()=>blip(f,small?.25:.5,.12,'triangle',0,actx.destination),i*(small?90:120)))}catch(e){}}
+function thud(){if(!SET.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();blip(140,.6,.4,'sine',.3,actx.destination);setTimeout(()=>blip(110,.6,.3,'sine',.3,actx.destination),250)}catch(e){}}
+function epic(kind,text){const o=$('#epic');if(!o)return;if(kind!=='kill'){const df=$('#dieFx');if(df)df.hidden=true}clearTimeout(o._t);o.className='epic '+kind;o.innerHTML=`<b>${esc(text)}</b>`;o.hidden=false;
+  if(!calm()){if(kind!=='kill'){const cols=kind==='crit'?['#ffd23f','#ff7a1a','#fff3b0','#8b5cf6']:['#8a8a8a','#5b5048','#b8261f'];
+    for(let i=0;i<(kind==='crit'?40:14);i++){const p=document.createElement('i');p.style.left=(Math.random()*100)+'%';p.style.background=cols[i%cols.length];p.style.animationDelay=(Math.random()*.4)+'s';p.style.setProperty('--dx',(Math.random()*160-80)+'px');o.appendChild(p)}}
+    document.body.classList.remove('shake');void document.body.offsetWidth;if(kind!=='kill')document.body.classList.add('shake')}
+  if(kind==='crit')fanfare();else if(kind==='fail')thud();else fanfare(1);
+  o._t=setTimeout(()=>{o.hidden=true;o.innerHTML=''},kind==='kill'?1800:2400)}
+$('#epic').addEventListener('click',()=>{$('#epic').hidden=true});
+function onKill(e){S.stats=S.stats||{kills:0,undead:0};S.stats.kills++;S.sess=S.sess||{};S.sess.kills=(S.sess.kills||0)+1;const m=monFind(e.monster)||monFind(e.name);
+  if(m&&/Mort-vivant/.test(m.t))S.stats.undead++;ach('kill1');if(S.stats.kills>=10)ach('kill10');if(S.stats.kills>=25)ach('kill25');if(S.stats.undead>=5)ach('undead');if(m&&fpNum(m.fp)>=3)ach('boss');
+  epic('kill',`⚔️ ${e.name} est vaincu !`)}
+function renderAch(){const el=$('#achL');if(!el)return;const A=S.ach||{},n=ACH.filter(a=>A[a[0]]).length;$('#achN').textContent=`${n} / ${ACH.length}`;
+  el.innerHTML=ACH.map(([id,t,d])=>`<li class="${A[id]?'got':''}"><span class="ai">${A[id]?'🏆':'🔒'}</span><span><b>${esc(t)}</b><br><span class="muted small">${esc(d)}</span></span></li>`).join('')}
+
+/* ---------- objets : effets des objets magiques ---------- */
+function gainItem(c,name){c.items.push(name);const out=[];const inf=itemInfo(name),mg=inf&&inf.mg;if(!mg)return out;ach('magic');
+  if(mg.ac){c.ac=(+c.ac||10)+mg.ac;out.push(`CA ${sg(mg.ac)} (${mg.n}) → ${c.ac}`)}
+  if(mg.sv)out.push(`${sg(mg.sv)} aux jets de sauvegarde`);
+  if(mg.w){const base=itemInfo(mg.w),d=(base&&base.x.match(/(\d+d\d+)/)||[])[1]||'1d8',fin=base&&/finesse/i.test(base.x),dist=base&&/à distance/.test(base.x);
+    c.weapons.push({n:mg.n,a:dist||(fin&&mod(c.ab.dex)>mod(c.ab.for))?'dex':'for',d,b:mg.b||0});out.push(`nouvelle arme : ${mg.n}${mg.b?` (${sg(mg.b)} attaque et dégâts)`:''}`)}
+  return out}
+function loseItem(c,i){const t=c.items[i];if(t==null)return;c.items.splice(i,1);const inf=itemInfo(t),mg=inf&&inf.mg;if(!mg)return;
+  if(mg.ac)c.ac=(+c.ac||10)-mg.ac;if(mg.w){const k=c.weapons.findIndex(w=>w.n===mg.n);if(k>=0)c.weapons.splice(k,1)}}
+
+/* ---------- « Que puis-je faire ? » ---------- */
+function tipsHtml(c){const st=spellStats(c),sm=slotMax(c),free=l=>(sm[l-1]||0)-Math.min(sm[l-1]||0,c.slotsUsed[l-1]||0),pb=pbOf(c.lvl);const out=[];
+  if(c.hp<=0)return `<p><b>${esc(c.name)} est à terre.</b> À son tour, il fait un jet contre la mort (10 ou plus = réussite). Un allié peut le soigner ou le stabiliser (Médecine DD 10).</p>`;
+  if(c.ws){const m=monFind(c.ws.n);out.push(`<li>🐺 <b>Forme de ${esc(c.ws.n)}</b> : ${esc(m?m.at.filter(a=>/\+\d/.test(a)).map(a=>a.split(' : ')[0]).join(', '):'')}. Reprendre sa forme : action bonus.</li>`)}
+  const best=[...c.weapons].sort((a,b)=>(mod(c.ab[b.a])+(b.b||0))-(mod(c.ab[a.a])+(a.b||0)))[0];
+  if(best&&!c.ws)out.push(`<li>⚔️ <b>Attaquer</b> avec ${esc(best.n)} : ${sg(mod(c.ab[best.a])+pb+(best.b||0))} au toucher, ${esc(best.d)}${best.s?'':sg(mod(c.ab[best.a])+(best.b||0))} dégâts.${c.lvl>=5&&/Guerrier|Paladin|Rôdeur|Barbare|Moine/.test(c.cls)?' <b>Deux attaques</b> par action (Attaque supplémentaire).':''}</li>`);
+  if(st&&!c.ws){const can=c.spells.filter(n=>{const x=spellBy(n);return x&&!x.l}),lv=c.spells.filter(n=>{const x=spellBy(n);return x&&x.l&&[...Array(10).keys()].some(l=>l>=x.l&&free(l)>0)});
+    if(can.length)out.push(`<li>✨ <b>Sorts mineurs</b> (gratuits, à volonté) : ${esc(can.join(', '))}.</li>`);
+    if(lv.length)out.push(`<li>🔮 <b>Sorts</b> (un emplacement) : ${esc(lv.slice(0,6).join(', '))}${lv.length>6?'…':''}. Emplacements : ${sm.map((n,i)=>n?`niv. ${i+1} : ${free(i+1)}/${n}`:'').filter(Boolean).join(', ')}. DD ${st.dc}, attaque ${sg(st.atk)}.</li>`);
+    else if(sm.some(n=>n))out.push(`<li>🔮 Plus d'emplacement de sort : il faut un repos ${castOf(c).t==='pact'?'court':'long'}.</li>`)}
+  if(c.conc)out.push(`<li>🔮 Vous maintenez <b>${esc(c.conc.sp)}</b> : lancer un autre sort de concentration l'arrêtera.</li>`);
+  const F=(FEATS[c.cls]||[]).filter(f=>f[0]<=c.lvl&&/action bonus|réaction|par repos|fois|Rage|Attaque sournoise|Second souffle|Fougue|Inspiration|Châtiment|Imposition|Ki|Forme sauvage|Canalisation|Ruse/i.test(f[1]+' '+f[2])).slice(-5);
+  for(const f of F)out.push(`<li>⭐ <b>${esc(f[1])}</b> : ${esc(String(f[2]).slice(0,150))}${String(f[2]).length>150?'…':''}</li>`);
+  if(c.items.some(t=>/potion/i.test(t)))out.push(`<li>🧪 Boire une <b>potion</b> : ${esc(c.items.filter(t=>/potion/i.test(t)).join(', '))} (une action).</li>`);
+  if(c.insp)out.push(`<li>🌟 Vous avez l'<b>inspiration</b> : dépensez-la pour l'avantage à un jet.</li>`);
+  out.push(`<li>🏃 Toujours possible : se déplacer (${c.speed||9} m), Foncer, Se désengager, Esquiver, Se cacher, Aider un allié, ou parler, menacer, ruser… tout ce que vous imaginez.</li>`);
+  return `<ul class="tips">${out.join('')}</ul>`}
+function openTips(c){c=c||C();$('#tipT').textContent=`Que peut faire ${c.name} ?`;$('#tipB').innerHTML=tipsHtml(c);$('#tipD').showModal()}
+$('#tipNo').onclick=()=>$('#tipD').close();
+$('#tipS').onclick=()=>openTips();
+
+/* ---------- montée de niveau guidée ---------- */
+function nextLevelUp(){if(luCur||$('#luD').open)return;const q=S.lvlq||[];while(q.length&&!heroBy(q[0].n))q.shift();if(!q.length)return;luCur=q.shift();save();renderLevelUp()}
+function renderLevelUp(){const c=heroBy(luCur.n);if(!c){luCur=null;return}const L=luCur.l,K=CLASSES[c.cls]||{},F=(FEATS[c.cls]||[]).filter(f=>f[0]===L);
+  const sm=slotMax({...c,lvl:L}),pm=slotMax({...c,lvl:L-1}),st=spellStats(c);const asi=F.some(f=>/Amélioration/i.test(f[1]));
+  const can=(CANTRIPS[c.cls]||[]),kn=(KNOWN[c.cls]||[]),newCan=(can[L-1]||0)-(can[L-2]||0),newKn=castOf(c).k==='known'?(kn[L-1]||0)-(kn[L-2]||0):0,ml=maxSpellLvl?maxSpellLvl(c):sm.length;
+  const letter=CLASS_LETTER[c.cls];const avail=l=>SPELLS.filter(x=>x.k.includes(letter)&&(l===0?!x.l:x.l>=1&&x.l<=ml)&&!c.spells.includes(x.n));
+  const spellPick=(l,n)=>n>0&&letter?`<div class="lus"><p>${l===0?`Nouveau${n>1?'x':''} sort${n>1?'s':''} mineur${n>1?'s':''}`:`Nouveau${n>1?'x':''} sort${n>1?'s':''} appris`} : <b>${n}</b></p><div class="row"><select id="luSp${l}" style="flex:1">${avail(l).map(x=>`<option>${esc(x.n)}</option>`).join('')}</select><button data-lusp="${l}">Apprendre</button></div></div>`:'';
+  $('#luT').textContent=`🎉 ${c.name} passe au niveau ${L} !`;
+  $('#luB').innerHTML=`<ol class="lust">
+    <li><b>Points de vie</b> : +${luCur.g} PV max (moyenne du dé de vie) → ${c.hpMax}. <button data-lu="hp">🎲 Lancer le dé à la place</button></li>
+    ${pbOf(L)>pbOf(L-1)?`<li><b>Bonus de maîtrise</b> : ${sg(pbOf(L))} (attaques, compétences maîtrisées, DD des sorts).</li>`:''}
+    ${F.map(f=>`<li><b>${esc(f[1])}</b> : ${esc(f[2])}</li>`).join('')}
+    ${asi?`<li><b>Amélioration de caractéristiques</b> : +2 à une caractéristique, ou +1 à deux (maximum 20).<div class="row"><select id="luA1">${AB.map(([k,n])=>`<option value="${k}">${n} (${c.ab[k]})</option>`).join('')}</select><select id="luA2">${AB.map(([k,n])=>`<option value="${k}">${n} (${c.ab[k]})</option>`).join('')}</select><button data-lu="asi">Appliquer</button></div><p class="muted small">Même caractéristique deux fois = +2.</p></li>`:''}
+    ${sm.length&&sm.join()!==pm.join()?`<li><b>Emplacements de sorts</b> : ${sm.map((n,i)=>`niv. ${i+1} : ${n}${(pm[i]||0)<n?' ⬆':''}`).join(', ')}.</li>`:''}
+    ${spellPick(0,newCan)}${spellPick(1,newKn)}
+    ${st&&castOf(c).k==='prepared'?`<li><b>Sorts préparés</b> : ${esc(c.cls)} prépare jusqu'à <b>${st.lim}</b> sorts chaque jour (onglet Personnage, Magie).</li>`:''}
+  </ol>${(S.lvlq||[]).length?`<p class="muted">Ensuite : ${esc(S.lvlq.map(x=>x.n+' niv. '+x.l).join(', '))}.</p>`:''}`;
+  if(!$('#luD').open)$('#luD').showModal();fanfare()}
+$('#luD').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!luCur)return;const c=heroBy(luCur.n);if(!c)return;
+  if(b.dataset.lu==='hp'){const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(1,r.tot);c.hpMax+=g-luCur.g;c.hp=Math.min(c.hpMax,c.hp+g-luCur.g);record(`PV niveau ${luCur.l} : ${c.name}`,r);luCur.g=g;save();renderSheet();renderLevelUp();return}
+  if(b.dataset.lu==='asi'){const a=$('#luA1').value,z=$('#luA2').value;if(a===z)c.ab[a]=Math.min(20,c.ab[a]+2);else{c.ab[a]=Math.min(20,c.ab[a]+1);c.ab[z]=Math.min(20,c.ab[z]+1)}b.closest('li').innerHTML=`<b>Amélioration de caractéristiques</b> : ${a===z?`${AB_N[a]} +2`:`${AB_N[a]} +1, ${AB_N[z]} +1`}. ✔`;save();renderSheet();return}
+  if(b.dataset.lusp!=null){const n=$('#luSp'+b.dataset.lusp).value;if(n&&!c.spells.includes(n)){c.spells.push(n);save();renderSheet();b.closest('.lus').querySelector('p').insertAdjacentHTML('beforeend',` <span class="pos">✔ ${esc(n)}</span>`);b.previousElementSibling.querySelector(`option[value="${CSS.escape(n)}"]`)?.remove();const o=[...b.previousElementSibling.options].find(x=>x.value===n);if(o)o.remove()}return}
+  if(b.id==='luOk'){$('#luD').close()}});
+$('#luD').addEventListener('close',()=>{const c=luCur&&heroBy(luCur.n);if(c)note(`${c.name} est maintenant niveau ${luCur.l} (${c.hpMax} PV max).`);luCur=null;setTimeout(nextLevelUp,300)});
+
+/* ---------- partie rapide : 5 héros prêts ---------- */
+$('#nQuick').onclick=()=>{const sc=$('#nS').value==='libre'?{type:'libre',pitch:$('#nPitch').value.trim().slice(0,1500)}:{type:'brume'};
+  const heroes=PREGENS.map(p=>{const c=buildChar(p.name,p.race,p.cls,p.bg);Object.assign(c,{align:p.align,pTraits:p.pTraits,pIdeals:p.pIdeals,pBonds:p.pBonds,pFlaws:p.pFlaws});return c});
+  const st=fresh(heroes[0],sc);st.party=heroes;st.cur=0;newCamp(st);migrate();
+  S.story.push({r:'note',t:`La compagnie se forme : ${heroes.map(h=>`${h.name} (${h.race} ${h.cls})`).join(', ')}. Chaque joueur choisit son héros ; tout est déjà prêt sur les fiches.`});
+  save();$('#newD').close();showRetry(false);lastCost=null;updNote();renderAll();go('adv');window.scrollTo(0,0);toast('⚡ 5 héros prêts à jouer','Choisissez chacun votre héros en haut de l\'écran.');
+  if(sc.type==='libre'){if(getKey())askGM();else openSet("Ajoutez votre clé API Claude : le Maître du Jeu va écrire la scène d'ouverture.")}};
+
+/* ---------- reprise : « Précédemment… » ---------- */
+function checkRecap(){recapOffer=S.story.length>=6&&(!S.lastPlay||Date.now()-S.lastPlay>2*3600e3)}
+function recapGo(){recapOffer=false;S.story.push({r:'note',h:1,t:`REPRISE DE LA PARTIE après une pause. Commence par « Précédemment… » et résume en 4 phrases au plus ce qui s'est passé (lieu, enjeu, derniers événements, ce que chaque héros a fait de marquant), puis rappelle où en sont les héros et demande au groupe ce qu'il fait. Ne fais pas avancer l'action ; garde le même combat s'il y en a un.`});save();askGM()}
+
+/* ---------- fin de séance : héros de la soirée et chronique ---------- */
+function openEnd(){if(busy)return;esMvp='';const ss=S.sess||{};
+  $('#esB').innerHTML=`<p>Qui a été le <b>héros de la soirée</b> ? Votez à main levée, puis touchez son nom. Il reçoit l'inspiration.</p>
+   <div class="chips" id="esV">${S.party.filter(h=>!h.dead).map(h=>`<button data-mvp="${esc(h.name)}" aria-pressed="false">${esc(h.name)}</button>`).join('')}</div>
+   <p class="muted small">Cette séance : ${ss.kills||0} ennemi${(ss.kills||0)>1?'s':''} vaincu${(ss.kills||0)>1?'s':''}, ${ss.crits||0} coup${(ss.crits||0)>1?'s':''} critique${(ss.crits||0)>1?'s':''} (dés de l'application).</p>`;
+  $('#esD').showModal()}
+$('#esD').addEventListener('click',e=>{const b=e.target.closest('[data-mvp]');if(!b)return;esMvp=b.dataset.mvp;for(const x of $('#esV').children)x.setAttribute('aria-pressed',x===b)});
+$('#esNo').onclick=()=>$('#esD').close();
+$('#esOk').onclick=()=>{if(busy)return;if(!getKey()){$('#esD').close();openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}const ss=S.sess||{};$('#esD').close();
+  S.chronNext={mvp:esMvp,kills:ss.kills||0,crits:ss.crits||0};
+  S.story.push({r:'note',h:1,t:`FIN DE LA SÉANCE. Écris la chronique de la soirée (8 à 12 phrases, au passé, comme un barde qui raconte la légende) : les lieux traversés, les combats, les décisions et un exploit de chaque héros nommé. ${esMvp?`La table a élu ${esMvp} héros de la soirée : salue-le à la fin (il reçoit l'inspiration). `:''}Statistiques : ${ss.kills||0} ennemis vaincus, ${ss.crits||0} coups critiques. Si la séance le mérite, accorde l'XP de fin de séance dans "heroes". Termine par une phrase qui donne envie de revenir (« La prochaine fois… »). Ne fais pas avancer l'action.`});
+  if(esMvp)note(`🌟 ${esMvp} est élu héros de la soirée !`);save();go('adv');askGM()};
+$('#endS').onclick=openEnd;
+function renderChron(){const el=$('#chronL');if(!el)return;const L=(S.chron||[]).slice().reverse();
+  el.innerHTML=L.map((x,i)=>`<details class="sub"${i?'':' open'}><summary><b>Séance du ${new Date(x.at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</b>${x.mvp?` <span class="muted">· 🌟 ${esc(x.mvp)}</span>`:''}</summary>${md(x.t)}<button data-chc="${L.length-1-i}">Copier la chronique</button></details>`).join('')||'<p class="muted">À la fin d\'une soirée, touchez « Fin de séance » dans l\'onglet Aventure : le Maître du Jeu écrit la chronique, et elle apparaît ici.</p>'}
+$('#chronL').addEventListener('click',e=>{const b=e.target.closest('[data-chc]');if(!b)return;const x=(S.chron||[])[+b.dataset.chc];if(x)navigator.clipboard.writeText(x.t.replace(/\*\*/g,'')).then(()=>toast('Chronique copiée'),()=>{})});
 
 /* onglets */
 /* la feuille s'ajuste à la largeur de l'écran, comme une page qu'on regarde en entier */
@@ -1174,5 +1341,5 @@ async function dbInit(){if(!ART||!window.claude||!window.claude.use)return;
       await COL.doc('index').set({cur:IDX.cur,list:IDX.list,at:IDX.at,set:SET});setSync('Sauvegardé dans votre compte Claude')}
     else setSync('Prêt · sauvegarde dans votre compte Claude')
   }catch(e){setSync('Sauvegardé sur cet appareil')}}
-booted=true;dbInit();
+checkRecap();booted=true;dbInit();if(recapOffer)renderFeed();renderAmb();setTimeout(nextLevelUp,800);
 }

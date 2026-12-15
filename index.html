@@ -17,7 +17,7 @@
 <header>
   <div class="hd">
     <div><h1>La Malédiction de Brumecreuse</h1><div class="sub">Table de Donjons & Dragons · <span id="sync">Chargement…</span></div></div>
-    <button id="setTop" class="hbtn">Réglages</button>
+    <span class="row"><button id="ambB" class="hbtn" aria-pressed="false">🔈 Ambiance</button><button id="setTop" class="hbtn">Réglages</button></span>
   </div>
   <div class="party" id="party" aria-label="Héros du groupe"></div>
   <nav role="tablist">
@@ -45,7 +45,7 @@
     <button type="button" id="addB" class="addB" hidden>＋ Ajouter au tour, au joueur suivant</button>
   </form>
   <div class="tools"><span class="muted" id="aiNote">Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.</span>
-    <span class="row"><button id="undoB">Annuler le dernier tour</button><button id="newB">Nouvelle partie</button><button id="setB">Réglages</button></span></div>
+    <span class="row"><button id="undoB">Annuler le dernier tour</button><button id="newB">Nouvelle partie</button><button id="setB">Réglages</button><button id="endS">🌙 Fin de séance</button></span></div>
 </section>
 
 <section id="combat" hidden><div id="cbBody"></div></section>
@@ -53,7 +53,7 @@
 <section id="shop" hidden><div id="shopBody"></div></section>
 
 <section id="sheet" hidden>
-  <div class="ptools"><div class="seg" id="pZoom" role="group" aria-label="Taille de la feuille"><button data-z="fit" aria-pressed="true">Ajuster à l'écran</button><button data-z="1" aria-pressed="false">Taille réelle</button></div><button id="pPrint" class="apiOnly">Imprimer la feuille</button></div>
+  <div class="ptools"><button id="tipS" class="pri">💡 Que puis-je faire ?</button><div class="seg" id="pZoom" role="group" aria-label="Taille de la feuille"><button data-z="fit" aria-pressed="true">Ajuster à l'écran</button><button data-z="1" aria-pressed="false">Taille réelle</button></div><button id="pPrint" class="apiOnly">Imprimer la feuille</button></div>
   <div class="pwrap" id="pwrap"><div class="paper" id="paper"><div class="page">
   <!-- en-tête, comme sur la feuille papier -->
   <div class="card cs-head">
@@ -196,6 +196,8 @@
     <div class="card"><h2>Quêtes</h2><ul class="list" id="l-quest"></ul><form class="row" data-l="quest"><input placeholder="Nouvelle quête" style="flex:1"><button>Ajouter</button></form></div>
     <div class="card"><h2>Personnages rencontrés</h2><ul class="list" id="l-npc"></ul><form class="row" data-l="npc"><input placeholder="Nom : note" style="flex:1"><button>Ajouter</button></form></div>
     <div class="card"><h2>Indices</h2><ul class="list" id="l-clue"></ul><form class="row" data-l="clue"><input placeholder="Nouvel indice" style="flex:1"><button>Ajouter</button></form></div>
+    <div class="card"><h2>📜 Chroniques des séances</h2><div id="chronL"></div></div>
+    <div class="card"><h2>🏆 Succès du groupe <span class="muted small" id="achN"></span></h2><ul class="achl" id="achL"></ul></div>
     <div class="card"><h2>Notes libres</h2><textarea id="jNotes" rows="9" placeholder="Plans, soupçons, cartes griffonnées…"></textarea></div>
   </div>
   <p class="muted">Le Maître du Jeu IA ajoute lui-même les nouveaux PNJ, indices et quêtes au fil de l'histoire.</p>
@@ -242,6 +244,7 @@
   <select id="mSel"></select>
   <label class="tog"><input type="checkbox" id="vChk"> Lire le récit à voix haute</label>
   <label class="tog"><input type="checkbox" id="sChk"> Bruit des dés</label>
+  <label class="lab" for="ambV" style="display:block;margin-top:8px">Volume de l'ambiance sonore (bouton « Ambiance » en haut)</label><input type="range" id="ambV" min="0" max="1" step="0.05" style="width:100%">
   <label class="tog"><input type="checkbox" id="bChk"> Grand texte, pour lire à la table</label>
   <label class="tog" id="aTog"><input type="checkbox" id="aChk"> Dictée : envoyer l'action dès que j'ai fini de parler</label>
   <p id="useT" class="muted"></p>
@@ -257,6 +260,7 @@
   <h3 id="newT">Nouvelle partie</h3>
   <p class="muted" id="newP"></p>
   <label class="lab" for="nN">Nom</label><input id="nN" maxlength="40" placeholder="Nom du héros">
+  <div class="quick" id="quickBox"><button class="pri" id="nQuick">⚡ Partie rapide : 5 héros prêts à jouer</button><p class="muted small">Brenna la guerrière naine, Lys le roublard halfelin, Frère Aldric le clerc, Ysolde la magicienne elfe et Sylvan le druide. Fiches complètes, liens entre les héros : on joue tout de suite.</p><p class="muted small">… ou créez votre propre héros :</p></div>
   <div class="f2" style="margin-top:8px"><div><label class="lab" for="nR">Race</label><select id="nR"></select></div><div><label class="lab" for="nC">Classe</label><select id="nC"></select></div></div>
   <label class="lab" for="nB" style="display:block;margin-top:8px">Passé (facultatif)</label><input id="nB" maxlength="120" placeholder="ex. ancien soldat qui fuit une dette">
   <details class="frompaper"><summary>Recopier la fiche papier (facultatif)</summary>
@@ -272,6 +276,10 @@
   <p id="nP" class="muted"></p>
   <div class="row" style="justify-content:flex-end"><button id="nNo">Annuler</button><button id="nMore" hidden>Ajouter et créer le suivant</button><button class="pri" id="nOk">Commencer l'aventure</button></div>
 </dialog>
+<dialog id="tipD"><h3 id="tipT">Que puis-je faire ?</h3><div id="tipB"></div><div class="row" style="justify-content:flex-end"><button class="pri" id="tipNo">Compris</button></div></dialog>
+<dialog id="luD" class="lud"><h3 id="luT"></h3><div id="luB"></div><div class="row" style="justify-content:flex-end"><button class="pri" id="luOk">Terminé</button></div></dialog>
+<dialog id="esD"><h3>🌙 Fin de séance</h3><div id="esB"></div><p class="muted small">Le Maître du Jeu écrit la chronique de la soirée (onglet Journal) et peut accorder de l'XP.</p><div class="row" style="justify-content:flex-end"><button id="esNo">Annuler</button><button class="pri" id="esOk">Écrire la chronique</button></div></dialog>
+<div id="epic" class="epic" hidden aria-live="polite"></div>
 <div id="dieFx" hidden role="status" aria-live="polite"><div class="die"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,3 94,27 94,73 50,97 6,73 6,27"/><polygon class="in" points="50,22 78,68 22,68"/><path class="in" d="M50 3 50 22M94 27 78 68M94 73 78 68M50 97 78 68M50 97 22 68M6 73 22 68M6 27 22 68M6 27 50 22M94 27 50 22"/></svg><span id="dieN"></span></div><p id="dieL"></p></div>
 <dialog id="loreD">
   <h3>Fiche du monde</h3>

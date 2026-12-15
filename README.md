@@ -69,6 +69,16 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Application installable** : sur téléphone, « Ajouter à l'écran d'accueil ». La fiche, les dés et le journal marchent aussi hors ligne.
 
 La première partie commence avec Bobafett, roublard humain, à l'auberge du Crapaud Pendu.
+- **Partie rapide** : « ⚡ 5 héros prêts à jouer » (Brenna, Lys, Frère Aldric, Ysolde, Sylvan), fiches complètes et liens entre les héros.
+- **💡 Que puis-je faire ?** : sur la fiche et pendant le combat, la liste des options du héros (attaques, sorts et emplacements, aptitudes, potions, inspiration).
+- **Montée de niveau guidée** : PV (moyenne ou dé), nouvelles aptitudes, bonus de maîtrise, emplacements, nouveaux sorts à choisir, amélioration de caractéristiques.
+- **« Précédemment… »** : en reprenant une partie après une pause, le Maître du Jeu résume l'histoire.
+- **Ambiance sonore** générée dans le navigateur (taverne, forêt, pluie, donjon, ville, nuit, feu de camp, combat), choisie par le Maître du Jeu à chaque scène. Bouton « Ambiance » en haut, volume dans les réglages.
+- **Voix des personnages** : la lecture à voix haute donne une voix et un ton différents à chaque PNJ (répliques `**Nom** : « … »`).
+- **Moments épiques** : coup critique, échec critique et ennemi vaincu sont célébrés ; 19 succès de groupe à débloquer (onglet Journal).
+- **Objets magiques SRD** : une quarantaine d'objets dont les effets s'appliquent (CA, sauvegardes, armes +1, +2, +3).
+- **Quêtes personnelles** : le Maître du Jeu donne à chaque héros une quête liée à son passé, marquée de son nom dans le journal.
+- **🌙 Fin de séance** : vote du héros de la soirée (inspiration), chronique de la soirée écrite par le Maître du Jeu (onglet Journal, à copier), XP de séance.
 
 ## Lancer l'application
 

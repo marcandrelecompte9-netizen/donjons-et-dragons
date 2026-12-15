@@ -481,3 +481,38 @@ nav button.alert-shop::after{content:" 💰"}
 .concl{margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .conck{border:2px solid #8b5cf6}
 .wsr{align-items:end}
+
+/* ---------- plaisir de jeu ---------- */
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;background:#2b1d10;color:#fbf3df;border:2px solid #c9a227;border-radius:12px;padding:10px 16px;box-shadow:0 8px 28px rgba(0,0,0,.4);max-width:min(92vw,440px);display:flex;flex-direction:column;gap:2px;animation:tin .35s ease-out;transition:opacity .6s,transform .6s}
+.toast span{font-size:.9em;opacity:.85}
+.toast.out{opacity:0;transform:translate(-50%,20px)}
+@keyframes tin{from{opacity:0;transform:translate(-50%,24px)}}
+.epic{position:fixed;inset:0;z-index:80;display:grid;place-items:center;pointer-events:auto;overflow:hidden;background:radial-gradient(circle,rgba(255,210,63,.25),transparent 60%)}
+.epic[hidden]{display:none}
+.epic b{font-family:Georgia,serif;font-size:clamp(28px,8vw,64px);color:#ffd23f;text-shadow:0 0 18px #ff7a1a,0 3px 0 #5b2a00;animation:epop .7s cubic-bezier(.2,1.6,.4,1);text-align:center;padding:0 12px}
+.epic.fail{background:radial-gradient(circle,rgba(120,0,0,.3),transparent 60%)}
+.epic.fail b{color:#e9e2d6;text-shadow:0 0 18px #b8261f,0 3px 0 #300}
+.epic.kill{background:none;pointer-events:none}
+.epic.kill b{font-size:clamp(22px,5.5vw,40px);color:#fff;background:rgba(43,29,16,.88);border:2px solid #c9a227;border-radius:14px;padding:12px 20px;text-shadow:none}
+.epic i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:conf 2s ease-in forwards}
+@keyframes epop{from{transform:scale(.2) rotate(-8deg);opacity:0}}
+@keyframes conf{to{transform:translate(var(--dx),105vh) rotate(720deg);opacity:.9}}
+body.shake{animation:shk .45s}
+@keyframes shk{20%{transform:translate(-6px,2px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,0)}}
+@media (prefers-reduced-motion:reduce){.epic b,.toast,body.shake{animation:none}}
+#ambB[aria-pressed="true"]{background:#c9a227;color:#2b1d10}
+.tipb{font-size:.8em;padding:4px 10px;margin-left:6px;vertical-align:middle}
+.tips{padding-left:1.1em;line-height:1.5}.tips li{margin:6px 0}
+.lud{max-width:min(96vw,620px)}
+.lust{padding-left:1.2em;line-height:1.5}.lust li{margin:8px 0}.lust .row{margin-top:6px;flex-wrap:wrap}
+.lus{margin:8px 0}
+.quick{background:rgba(201,162,39,.12);border:1px dashed #c9a227;border-radius:10px;padding:10px;margin:6px 0 10px}
+.quick[hidden]{display:none}
+.quick button{width:100%}
+.recap{border:2px solid #c9a227;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:rgba(201,162,39,.1)}
+.achl{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.achl li{display:flex;gap:8px;align-items:flex-start;padding:6px;border-radius:8px;opacity:.5}
+.achl li.got{opacity:1;background:rgba(201,162,39,.15)}
+.achl .ai{font-size:1.3em}
+.qh{display:inline-block;font-size:.75em;font-weight:700;background:#5b3a1a;color:#fbf3df;border-radius:6px;padding:1px 6px}
+#chronL details{margin:6px 0}#chronL button{margin-top:6px}

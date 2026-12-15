@@ -602,10 +602,10 @@ export const ITEMS=[
  ['decharge occulte','Décharge occulte (sort mineur)','Attaque de sort à distance (36 m) : 1d10 dégâts de force. Un rayon de plus aux niveaux 5, 11 et 17.'],
 ];
 const _n=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-export function itemInfo(name){const n=_n(name);for(const[k,t,x]of ITEMS)if(new RegExp(k).test(n))return {t,x};return null}
+export function itemInfo(name){const n=_n(name);{const m=MAGIC.find(m=>_n(m.n)===n.replace(/^\d+\s+/,''));if(m)return {t:m.n+' (objet magique '+m.r+')',x:m.x,mg:m}}for(const[k,t,x]of ITEMS)if(new RegExp(k).test(n))return {t,x};return null}
 
 /* prix SRD lus dans les descriptions (« 25 po », « 5 pa », « 1 pc ») : sert au catalogue de base et au prix de revente */
-export function itemPrice(name){const i=itemInfo(name);if(!i)return null;const m=i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\.?\s*(?:,|$)/)||i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\b/);if(!m)return null;const v=+m[1].replace(/\s/g,'');return m[2]==='po'?v:m[2]==='pa'?v/10:v/100}
+export function itemPrice(name){const n=_n(name);let i=null;for(const[k,t,x]of ITEMS)if(new RegExp(k).test(n)){i={t,x};break}if(!i)return null;const m=i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\.?\s*(?:,|$)/)||i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\b/);if(!m)return null;const v=+m[1].replace(/\s/g,'');return m[2]==='po'?v:m[2]==='pa'?v/10:v/100}
 export const SHOP_BASE=['Potion de soins','Antidote','Trousse de soins','Torche','Corde','Lanterne','Flasque d\'huile','Rations','Outre d\'eau','Sac de couchage','Pied-de-biche','Sac d\'explorateur','Eau bénite','Dague','Javeline','Arc court','Épée courte','Rapière','Épée longue','Arbalète légère','Armure de cuir','Chemise de mailles','Bouclier','Outils de voleur','Carquois et flèches'];
 
 /* sorts de zone : forme sur le plateau (cases de 1,5 m), durée et effet à appliquer.
@@ -640,3 +640,73 @@ export const AREA={
  'Mur de pierre':{s:'wall',n:20,p:1,tp:'pierre',b:1,e:"mur infranchissable qui bloque la vue (on peut le briser : CA 15, 30 PV par section)"},
  'Mur de glace':{s:'wall',n:12,p:1,tp:'glace',b:1,e:"mur infranchissable ; à son apparition : JS de Dextérité, 10d6 froid (moitié) ; traverser une section brisée : JS de Constitution, 5d6 froid"},
 };
+
+/* ---------- partie rapide : 5 héros prêts à jouer, liés entre eux ---------- */
+export const PREGENS=[
+ {name:'Brenna',race:'Nain',cls:'Guerrier',bg:'Ancienne soldate de la garde de Fer-Rouge',align:'Loyal bon',
+  pTraits:'Parle fort, rit plus fort encore. Ne recule jamais devant une porte fermée.',pIdeals:'Protéger ceux qui ne peuvent pas se battre.',pBonds:'A juré à Frère Aldric de le ramener vivant de chaque expédition.',pFlaws:'Ne fait pas confiance à la magie, et le dit.'},
+ {name:'Lys',race:'Halfelin',cls:'Roublard',bg:'Pickpocket repentie (presque)',align:'Chaotique bon',
+  pTraits:'Toujours de bonne humeur, toujours les mains dans les poches des autres.',pIdeals:'La liberté avant tout.',pBonds:'Doit une grosse somme à une guilde de voleurs ; Ysolde est la seule à le savoir.',pFlaws:'Ne résiste pas à un objet brillant.'},
+ {name:'Frère Aldric',race:'Humain',cls:'Clerc',bg:'Moine-soigneur d\'un monastère brûlé',align:'Neutre bon',
+  pTraits:'Calme, patient, cite des proverbes que personne ne connaît.',pIdeals:'Chaque vie compte, même celle d\'un gobelin.',pBonds:'Cherche qui a incendié son monastère ; Brenna l\'a sorti des flammes.',pFlaws:'Pardonne trop vite, même à ses ennemis.'},
+ {name:'Ysolde',race:'Elfe',cls:'Magicien',bg:'Érudite chassée de l\'Académie pour curiosité excessive',align:'Neutre',
+  pTraits:'Prend des notes sur tout, surtout au mauvais moment.',pIdeals:'Le savoir doit être partagé.',pBonds:'Son grimoire contient une page qu\'elle n\'arrive pas à lire, volée par Lys à un mage étrange.',pFlaws:'Méprise un peu ceux qui ne lisent pas.'},
+ {name:'Sylvan',race:'Demi-elfe',cls:'Druide',bg:'Gardien d\'une forêt qui se meurt',align:'Neutre bon',
+  pTraits:'Parle aux animaux, et parfois aux arbres. Déteste les villes.',pIdeals:'La nature reprend toujours ses droits.',pBonds:'Sa forêt dépérit depuis que la brume est apparue ; il suit le groupe pour en trouver la cause.',pFlaws:'Préfère les bêtes aux gens, et ne le cache pas.'},
+];
+
+/* ---------- objets magiques (SRD 5.1) ---------- r rareté ; ac bonus de CA ; sv bonus aux sauvegardes ; w arme de base et b bonus */
+export const MAGIC=[
+ {n:'Potion de soins',r:'commun',x:'Rend 2d4 + 2 PV. Boire : une action.'},
+ {n:'Potion de soins supérieurs',r:'peu commun',x:'Rend 4d4 + 4 PV.'},
+ {n:'Potion de soins majeurs',r:'rare',x:'Rend 8d4 + 8 PV.'},
+ {n:'Potion d\'escalade',r:'commun',x:'1 heure : vitesse d\'escalade égale à la vitesse, avantage aux tests d\'Athlétisme pour grimper.'},
+ {n:'Potion de force de géant des collines',r:'peu commun',x:'1 heure : Force 21.'},
+ {n:'Potion de résistance',r:'peu commun',x:'1 heure : résistance à un type de dégâts (feu, froid…).'},
+ {n:'Potion d\'invisibilité',r:'très rare',x:'1 heure : invisible, jusqu\'à ce que vous attaquiez ou lanciez un sort.'},
+ {n:'Potion de vol',r:'très rare',x:'1 heure : vitesse de vol égale à la vitesse.'},
+ {n:'Parchemin de sort',r:'commun à légendaire',x:'Contient un sort qu\'un lanceur de la bonne classe peut lancer une fois sans emplacement.'},
+ {n:'Cape de protection',r:'peu commun',ac:1,sv:1,x:'+1 à la CA et aux jets de sauvegarde (harmonisation).'},
+ {n:'Anneau de protection',r:'rare',ac:1,sv:1,x:'+1 à la CA et aux jets de sauvegarde (harmonisation).'},
+ {n:'Bouclier +1',r:'peu commun',ac:1,x:'Bouclier magique : +1 à la CA en plus du bonus normal du bouclier.'},
+ {n:'Armure +1',r:'rare',ac:1,x:'Armure magique : +1 à la CA.'},
+ {n:'Épée longue +1',r:'peu commun',w:'Épée longue',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Dague +1',r:'peu commun',w:'Dague',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique, finesse, lancer.'},
+ {n:'Arc long +1',r:'peu commun',w:'Arc long',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Hache d\'armes +1',r:'peu commun',w:'Hache d\'armes',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Masse d\'armes +1',r:'peu commun',w:'Masse d\'armes',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Rapière +1',r:'peu commun',w:'Rapière',b:1,x:'+1 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Épée longue +2',r:'rare',w:'Épée longue',b:2,x:'+2 aux jets d\'attaque et de dégâts. Arme magique.'},
+ {n:'Épée ardente',r:'rare',w:'Épée longue',b:0,x:'Par une action bonus, la lame s\'enflamme : +2d6 feu aux dégâts et lumière vive sur 12 m (harmonisation).'},
+ {n:'Arme de givre',r:'très rare',w:'Épée longue',b:0,x:'+1d6 froid aux dégâts, résistance au feu (harmonisation).'},
+ {n:'Baguette de projectiles magiques',r:'peu commun',x:'7 charges : lancer Projectile magique (1 charge par niveau, jusqu\'au niveau 3). Récupère 1d6+1 charges à l\'aube.'},
+ {n:'Baguette de boules de feu',r:'rare',x:'7 charges : lancer Boule de feu (DD 15), 1 charge par niveau de sort. Harmonisation par un lanceur de sorts.'},
+ {n:'Bâton de soins',r:'rare',x:'10 charges : Soins (1 charge par niveau), Restauration partielle (5), Soins de groupe (5). Druide, clerc ou barde.'},
+ {n:'Bottes elfiques',r:'peu commun',x:'Pas silencieux : avantage aux tests de Discrétion pour se déplacer en silence.'},
+ {n:'Cape elfique',r:'peu commun',x:'Avantage aux tests de Discrétion pour se cacher ; désavantage aux tests de Perception pour vous voir (harmonisation).'},
+ {n:'Bottes de rapidité',r:'rare',x:'Par une action bonus, vitesse doublée pendant 10 minutes par jour ; les attaques d\'opportunité contre vous ont le désavantage (harmonisation).'},
+ {n:'Sac sans fond',r:'peu commun',x:'Contient jusqu\'à 250 kg dans 1,8 m³, ne pèse que 7,5 kg.'},
+ {n:'Amulette de santé',r:'rare',x:'Constitution 19 tant qu\'elle est portée (harmonisation).'},
+ {n:'Gantelets de force d\'ogre',r:'peu commun',x:'Force 19 tant qu\'ils sont portés (harmonisation).'},
+ {n:'Bandeau d\'intellect',r:'peu commun',x:'Intelligence 19 tant qu\'il est porté (harmonisation).'},
+ {n:'Anneau de saut',r:'peu commun',x:'Lancer Saut sur soi par une action bonus, à volonté (harmonisation).'},
+ {n:'Anneau de nage',r:'peu commun',x:'Vitesse de nage de 12 m.'},
+ {n:'Pierre de bonne fortune',r:'peu commun',sv:1,x:'+1 aux tests de caractéristique et aux jets de sauvegarde (harmonisation).'},
+ {n:'Lunettes de nuit',r:'peu commun',x:'Vision dans le noir sur 18 m.'},
+ {n:'Corde d\'escalade',r:'peu commun',x:'Corde de 18 m qui s\'anime sur commande : s\'attache, se noue, grimpe.'},
+ {n:'Perle de thaumaturgie',r:'peu commun',x:'Par une action bonus, récupérez un emplacement de sort dépensé de niveau 3 ou moins, une fois par jour (harmonisation).'},
+ {n:'Broche de défense',r:'peu commun',x:'Résistance aux dégâts de force ; immunité à Projectile magique (harmonisation).'},
+ {n:'Heaume de compréhension des langues',r:'peu commun',x:'Lancer Compréhension des langues à volonté.'},
+];
+
+/* ---------- succès de la table ---------- */
+export const ACH=[
+ ['crit','Coup de maître','Obtenir un 20 naturel.'],['fumble','Ça arrive aux meilleurs','Obtenir un 1 naturel.'],
+ ['kill1','Premier sang','Vaincre un premier ennemi.'],['kill10','Faucheuse','Vaincre 10 ennemis.'],['kill25','Légende des champs de bataille','Vaincre 25 ennemis.'],
+ ['undead','Repos éternel','Vaincre 5 morts-vivants.'],['boss','Tombeur de géants','Vaincre un ennemi de FP 3 ou plus.'],
+ ['flawless','Sans une égratignure','Gagner un combat sans qu\'aucun héros ne tombe à 0 PV.'],['saved','Revenu de loin','Survivre après être tombé à 0 PV.'],
+ ['level','Plus fort','Gagner un niveau.'],['lvl5','Héros confirmé','Atteindre le niveau 5.'],
+ ['shop','Client fidèle','Acheter chez un marchand.'],['haggle','Marchandeur','Marchander un prix.'],['rich','Bourse pleine','Avoir 100 po ou plus.'],
+ ['magic','Trésor ancien','Obtenir un objet magique.'],['zone','Maître des éléments','Lancer un sort de zone.'],['wild','Bête intérieure','Utiliser la Forme sauvage.'],
+ ['conc','Esprit d\'acier','Garder sa concentration après un coup.'],['session','Chroniqueur','Terminer une séance avec sa chronique.'],
+];
