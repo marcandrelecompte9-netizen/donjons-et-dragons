@@ -69,6 +69,7 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Application installable** : sur téléphone, « Ajouter à l'écran d'accueil ». La fiche, les dés et le journal marchent aussi hors ligne.
 
 La première partie commence avec Bobafett, roublard humain, à l'auberge du Crapaud Pendu.
+- **Ennemis intelligents** : chaque monstre a un comportement calculé d'après son intelligence et sa nature (instinct, rusé, tacticien, stratège) et un moral (fuite, reddition). Le Maître du Jeu reçoit aussi les distances et les abris entre ennemis et héros pour les déplacer.
 - **Partie rapide** : « ⚡ 5 héros prêts à jouer » (Brenna, Lys, Frère Aldric, Ysolde, Sylvan), fiches complètes et liens entre les héros.
 - **💡 Que puis-je faire ?** : sur la fiche et pendant le combat, la liste des options du héros (attaques, sorts et emplacements, aptitudes, potions, inspiration).
 - **Montée de niveau guidée** : PV (moyenne ou dé), nouvelles aptitudes, bonus de maîtrise, emplacements, nouveaux sorts à choisir, amélioration de caractéristiques.

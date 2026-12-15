@@ -576,3 +576,4 @@ input:focus,textarea:focus,select:focus{border-color:var(--mist);outline:none;bo
 mark{background:color-mix(in srgb,var(--gold) 35%,transparent);color:inherit;border-radius:3px;padding:0 2px}
 .list .x[data-ed]{font-size:15px}
 .jed input{min-height:40px}
+.statb .brain{background:color-mix(in srgb,var(--gold) 10%,transparent);border-left:3px solid var(--gold);padding:6px 10px;border-radius:0 8px 8px 0;font-size:.92em}
