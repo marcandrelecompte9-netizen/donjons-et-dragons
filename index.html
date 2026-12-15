@@ -34,9 +34,12 @@
   <div id="cbt" class="card" hidden></div>
   <div id="death" class="card" hidden></div>
   <form class="say" id="sayF">
+    <div class="whoRow" id="whoRow" hidden><span class="lab">Qui agit ?</span><span id="whoCh"></span></div>
+    <ul class="pend" id="pend" hidden></ul>
     <textarea id="sayT" rows="2" placeholder="Que fait votre personnage ?"></textarea>
     <button type="button" id="micB" aria-pressed="false" hidden>🎤 Dicter</button>
     <button class="pri" id="sayB">Agir</button>
+    <button type="button" id="addB" class="addB" hidden>＋ Ajouter au tour, au joueur suivant</button>
   </form>
   <div class="tools"><span class="muted" id="aiNote">Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.</span>
     <span class="row"><button id="undoB">Annuler le dernier tour</button><button id="newB">Nouvelle partie</button><button id="setB">Réglages</button></span></div>
@@ -166,6 +169,7 @@
   <select id="mSel"></select>
   <label class="tog"><input type="checkbox" id="vChk"> Lire le récit à voix haute</label>
   <label class="tog"><input type="checkbox" id="sChk"> Bruit des dés</label>
+  <label class="tog"><input type="checkbox" id="bChk"> Grand texte, pour lire à la table</label>
   <label class="tog" id="aTog"><input type="checkbox" id="aChk"> Dictée : envoyer l'action dès que j'ai fini de parler</label>
   <p id="useT" class="muted"></p>
   <h3 style="margin-top:16px">Mes parties</h3>
@@ -181,6 +185,10 @@
   <label class="lab" for="nN">Nom</label><input id="nN" maxlength="40" placeholder="Nom du héros">
   <div class="f2" style="margin-top:8px"><div><label class="lab" for="nR">Race</label><select id="nR"></select></div><div><label class="lab" for="nC">Classe</label><select id="nC"></select></div></div>
   <label class="lab" for="nB" style="display:block;margin-top:8px">Passé (facultatif)</label><input id="nB" maxlength="120" placeholder="ex. ancien soldat qui fuit une dette">
+  <details class="paper"><summary>Recopier la fiche papier (facultatif)</summary>
+    <p class="muted">Laissez vide pour les valeurs calculées. Les caractéristiques et compétences se corrigent ensuite dans l'onglet Personnage.</p>
+    <div class="f3"><div><label class="lab" for="nL">Niveau</label><input id="nL" type="number" min="1" max="20" inputmode="numeric"></div><div><label class="lab" for="nH">PV max</label><input id="nH" type="number" min="1" inputmode="numeric"></div><div><label class="lab" for="nA">CA</label><input id="nA" type="number" min="1" inputmode="numeric"></div></div>
+  </details>
   <div id="scnBox" style="margin-top:8px">
     <label class="lab" for="nS">Aventure</label>
     <select id="nS"><option value="brume">La Malédiction de Brumecreuse (avec carte)</option><option value="libre">Aventure libre : vous décrivez le monde</option></select>
@@ -188,7 +196,7 @@
     <textarea id="nPitch" rows="4" maxlength="1500" placeholder="ex. Une cité pirate sur des îles volantes. Le groupe se réveille sur un navire volé, sans souvenir de la nuit passée. Ton : aventure et humour."></textarea></div>
   </div>
   <p id="nP" class="muted"></p>
-  <div class="row" style="justify-content:flex-end"><button id="nNo">Annuler</button><button class="pri" id="nOk">Commencer l'aventure</button></div>
+  <div class="row" style="justify-content:flex-end"><button id="nNo">Annuler</button><button id="nMore" hidden>Ajouter et créer le suivant</button><button class="pri" id="nOk">Commencer l'aventure</button></div>
 </dialog>
 <div id="dieFx" hidden role="status" aria-live="polite"><div class="die"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,3 94,27 94,73 50,97 6,73 6,27"/><polygon class="in" points="50,22 78,68 22,68"/><path class="in" d="M50 3 50 22M94 27 78 68M94 73 78 68M50 97 78 68M50 97 22 68M6 73 22 68M6 27 22 68M6 27 50 22M94 27 50 22"/></svg><span id="dieN"></span></div><p id="dieL"></p></div>
 <dialog id="loreD">

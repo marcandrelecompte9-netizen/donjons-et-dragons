@@ -205,3 +205,25 @@ dialog{max-height:90vh;overflow:auto}
 /* guide */
 #guideD{max-width:460px}
 .gdots{display:flex;gap:6px;margin:4px 0 14px}.gdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.gdots i.on{background:var(--mist)}
+
+/* tour de table */
+.whoRow,.pend,.addB{grid-column:1/-1}
+.whoRow{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-bottom:2px}
+.whoRow .lab{flex:none;margin:0}
+#whoCh{display:flex;gap:6px}
+#whoCh button{flex:none;min-height:36px;padding:4px 12px;border-radius:18px;font-size:15px}
+#whoCh button[aria-pressed=true]{background:var(--mist);border-color:var(--mist);color:#fff}
+#whoCh button.done::after{content:" ✓"}
+.pend{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pend li{display:flex;gap:8px;align-items:center;background:var(--mistbg);border-radius:10px;padding:4px 4px 4px 12px;font-size:15px}
+.pend li span{flex:1;min-width:0}
+.pend .x{min-height:36px;padding:2px 10px;border:0;background:transparent;color:var(--mute)}
+.addB{font-size:15px}
+.check .tbl{display:flex;gap:6px;align-items:center}
+.check .tbl input{width:84px;min-height:40px}
+.check .tbl button{background:transparent;color:inherit;border-color:var(--line);font-weight:500}
+.paper{margin-top:10px}.paper summary{cursor:pointer;color:var(--mist)}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body.big #feed .gm,body.big #feed .me,body.big #feed .roll{font-size:21px}
+body.big #feed .fx span,body.big .check{font-size:18px}
+.whoRow[hidden],.pend[hidden],.addB[hidden]{display:none}

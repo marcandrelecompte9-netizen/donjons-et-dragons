@@ -19,6 +19,12 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Guide de démarrage** au premier lancement, à revoir depuis les Réglages.
 - **Jets contre la mort et états** : un héros à 0 PV fait ses jets contre la mort (3 réussites : stable, 3 échecs : mort, 20 naturel : il se relève). Les états 5e (empoisonné, à terre, effrayé…) sont suivis par héros et ajoutés par le Maître du Jeu.
 - **Dés animés** : un d20 roule à l'écran avec un bruit de dés, en or pour un 20 naturel et en rouge pour un 1.
+- **Pensé pour une table de 5 joueurs et un seul appareil** :
+  - « + Héros », puis « Ajouter et créer le suivant », pour inscrire tous les joueurs d'affilée ; on peut recopier le niveau, les PV et la CA de chaque fiche papier.
+  - **Tour de table** : « Qui agit ? » choisit le joueur, on écrit ou dicte son action, « Ajouter au tour » passe au joueur suivant, et « Envoyer » transmet toutes les actions au Maître du Jeu en une seule fois (moins cher et plus rapide). Si une phrase dictée commence par le nom d'un héros (« Arya escalade le mur »), elle lui est attribuée.
+  - **Vrais dés** : pour chaque jet demandé, on peut lancer dans l'application ou taper le total obtenu avec ses propres dés.
+  - **Chacun son tour** : le Maître du Jeu est prévenu quand un héros n'a pas agi depuis plusieurs tours, et lui donne une occasion de briller.
+  - **Grand texte** (Réglages) pour lire le récit à voix haute à la table.
 - **Dictée vocale** : touchez « 🎤 Dicter » et dites ce que fait votre héros au lieu de l'écrire (français). Option dans Réglages : envoyer l'action automatiquement dès que vous avez fini de parler. Fonctionne dans Chrome, Edge et Safari (pas Firefox) ; le navigateur demande l'accès au micro la première fois.
 - **Narration à voix haute** : le récit peut être lu automatiquement, ou à la demande avec « Écouter ».
 - **Plusieurs parties** : chaque nouvelle partie est gardée à part. Réglages, Mes parties, pour reprendre ou supprimer une partie.

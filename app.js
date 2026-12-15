@@ -8,7 +8,7 @@ const MODELS={
   'claude-haiku-5-5':{n:'Claude Haiku 5.5 : très économique, récit plus simple',in:0.1,out:0.5,cr:0.01,fb:false}};
 const CONDS=['À terre','Agrippé','Assourdi','Aveuglé','Charmé','Effrayé','Empoisonné','Entravé','Épuisé','Étourdi','Inconscient','Invisible','Neutralisé','Paralysé','Pétrifié'];
 const SET_K='dnd-settings',IDX_K='dnd-campaigns';
-let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false};
+let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false,big:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SET_K))||{})}catch(e){}
 if(!MODELS[SET.model])SET.model='claude-opus-5-5';
 const saveSet=()=>{try{localStorage.setItem(SET_K,JSON.stringify(SET))}catch(e){}};
@@ -106,6 +106,7 @@ function migrate(){
   if(!S.lore)S.lore=[];
   if(!S.gm)S.gm={tone:'Épique et sombre',diff:'Normale',len:'Moyen',avoid:'',extra:''};
   if(!S.combat.pos)S.combat.pos={};
+  if(!S.pending)S.pending=[];
   for(const c of S.party)migrateChar(c);
 }
 function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
@@ -211,8 +212,8 @@ function startMic(){if(busy||rec)return;stopSpeak();
 if(SR){$('#micB').hidden=false;$('#micB').onclick=()=>rec?stopMic():startMic()}else $('#aTog').hidden=true;
 
 /* jets contre la mort */
-function deathSave(c){
-  const r=rollF('1d20');let t;
+function deathSave(c,nat){
+  const r=nat?{nat,tot:nat,det:nat+' (dés de la table)'}:rollF('1d20');let t;
   if(r.nat===20){c.hp=1;c.ds={s:0,f:0};c.conds=c.conds.filter(x=>x!=='Inconscient');t=`20 naturel ! ${c.name} reprend connaissance avec 1 PV.`}
   else{if(r.tot>=10)c.ds.s++;else c.ds.f+=r.nat===1?2:1;
     if(c.ds.f>=3){c.dead=true;t=`${c.name} : ${r.tot}. Troisième échec… ${c.name} est mort.`}
@@ -352,16 +353,18 @@ function renderFeed(){
     if(m.r==='note')return`<div class="roll note">${esc(m.t)}</div>`;
     let h=`<div class="gm"><div class="who">Maître du Jeu${'speechSynthesis' in window?`<button class="lis" data-say="${i}">Écouter</button>`:''}</div>${md(m.t)}`;
     if(m.fx&&m.fx.length)h+=`<div class="fx">${m.fx.map(f=>`<span class="${f.c||''}">${esc(f.t)}</span>`).join('')}</div>`;
-    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé${m.ck.who?` à <b>${esc(m.ck.who)}</b>`:''} : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">Lancer les dés</button></div>`;
+    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé${m.ck.who?` à <b>${esc(m.ck.who)}</b>`:''} : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">🎲 Lancer ici</button><span class="tbl"><label class="muted" for="ckV">ou vos dés :</label><input id="ckV" type="number" inputmode="numeric" placeholder="${/contre la mort/i.test(m.ck.label)?'d20':'Total'}"><button data-ckv="1">Valider</button></span></div>`;
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
   }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
-  $('#sayB').disabled=busy;$('#micB').disabled=busy;
+  $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();
   renderCombat();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.say){speak(S.story[+b.dataset.say].t);return}if(busy)return;const m=S.story[S.story.length-1];
-  if(b.dataset.ck&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){delete m.ck;S.story.push({r:'roll',t:deathSave(c)});save();renderSheet();askGM();return}}
+  let tv=null;if(b.dataset.ckv){tv=parseInt($('#ckV').value,10);if(!Number.isFinite(tv)){$('#ckV').focus();return}}
+  if((b.dataset.ck||b.dataset.ckv)&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){if(tv!=null)tv=Math.max(1,Math.min(20,tv));delete m.ck;S.story.push({r:'roll',t:deathSave(c,tv)});save();renderSheet();askGM();return}}
+  if(b.dataset.ckv){const ck=m.ck;S.story.push({r:'roll',t:`${ck.who?ck.who+' : ':''}${ck.label} : ${tv} (dés de la table, total annoncé par le joueur)`});delete m.ck;save();askGM();return}
   if(b.dataset.ck){const ck=m.ck,adv=/1d20/.test(ck.dice||'1d20')?advMode:0;
     const r=rollF((ck.dice||'1d20')+sg(+ck.bonus||0),adv)||rollF('1d20'+sg(+ck.bonus||0),adv);
     record((ck.who?ck.who+' : ':'')+ck.label,r);
@@ -369,7 +372,27 @@ $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     delete m.ck;S.story.push({r:'roll',t:txt});save();askGM();}
   if(b.dataset.ch){send(m.ch[+b.dataset.ch])}
 });
-function send(t){t=t.trim();if(!t||busy)return;stopSpeak();abortMic();if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t,who:C().name});$('#sayT').value='';save();askGM()}
+/* tour de table : chaque joueur annonce son action, puis tout part en un seul tour */
+function nameLead(t){const n=norm(t).trim();return S.party.filter(h=>!h.dead).sort((a,b)=>b.name.length-a.name.length).find(h=>{const k=norm(h.name);return k&&n.startsWith(k)&&!/[a-z0-9]/.test(n.charAt(k.length))})}
+const whoFor=t=>S.party.length>1&&nameLead(t)||C();
+function queueAct(){const t=$('#sayT').value.trim();if(!t||busy)return;abortMic();const h=whoFor(t);
+  S.pending=S.pending.filter(p=>p.who!==h.name);S.pending.push({who:h.name,t});$('#sayT').value='';
+  const nx=S.party.find(x=>!x.dead&&x.hp>0&&!S.pending.some(p=>p.who===x.name));if(nx)S.cur=S.party.indexOf(nx);
+  save();renderSheet();renderFeed();$('#sayT').focus()}
+function renderSay(){const multi=S.party.length>1;
+  $('#whoRow').hidden=!multi;$('#addB').hidden=!multi;
+  if(multi)$('#whoCh').innerHTML=S.party.map((h,i)=>`<button type="button" data-who="${i}" aria-pressed="${i===S.cur}" class="${S.pending.some(p=>p.who===h.name)?'done':''}"${h.dead?' disabled':''}>${esc(h.name)}</button>`).join('');
+  $('#pend').hidden=!S.pending.length;
+  $('#pend').innerHTML=S.pending.map((p,i)=>`<li><span><b>${esc(p.who)} :</b> ${esc(p.t)}</span><button type="button" class="x" data-pd="${i}" aria-label="Retirer l'action de ${esc(p.who)}">✕</button></li>`).join('');
+  $('#sayB').textContent=S.pending.length?`Envoyer (${S.pending.length+($('#sayT').value.trim()?1:0)})`:'Agir';
+  $('#addB').textContent=`＋ Ajouter l'action de ${C().name} au tour`;}
+$('#whoRow').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(b)setCur(+b.dataset.who)});
+$('#pend').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;const p=S.pending.splice(+b.dataset.pd,1)[0];if(p&&!$('#sayT').value.trim()){$('#sayT').value=p.t;const h=heroBy(p.who);if(h)S.cur=S.party.indexOf(h)}save();renderSheet();renderFeed()});
+$('#addB').onclick=queueAct;
+$('#sayT').addEventListener('input',()=>{if(S.pending.length)renderSay()});
+function send(t){t=(t||'').trim();if((!t&&!S.pending.length)||busy)return;stopSpeak();abortMic();if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}
+  const acts=S.pending.slice();if(t){const h=whoFor(t);const i=acts.findIndex(p=>p.who===h.name);if(i>=0)acts.splice(i,1);acts.push({who:h.name,t})}
+  for(const a of acts)S.story.push({r:'me',t:a.t,who:a.who});S.pending=[];$('#sayT').value='';save();askGM()}
 $('#sayF').addEventListener('submit',e=>{e.preventDefault();send($('#sayT').value)});
 $('#sayT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send($('#sayT').value)}});
 
@@ -392,8 +415,8 @@ Invente un monde cohérent avec ce point de départ : une intrigue en trois acte
 }
 function prompt(){
   const j=S.journal;
-  const hist=S.story.slice(-24).map(m=>(m.r==='gm'?'MJ : ':m.r==='roll'?'JET DU JOUEUR : ':m.r==='note'?'ÉVÉNEMENT : ':'JOUEUR : ')+m.t).join('\n\n');
-  return {system:`Tu es le Maître du Jeu d'une partie de Donjons & Dragons 5e, en français, pour un groupe de 1 à 6 héros, chacun joué par un joueur assis à la même table. Tu tutoies le héros à qui tu parles. Quand le groupe compte plusieurs héros, donne à chacun sa place dans la scène.
+  const hist=S.story.slice(-24).map(m=>(m.r==='gm'?'MJ : ':m.r==='roll'?'JET DU JOUEUR : ':m.r==='note'?'ÉVÉNEMENT : ':`JOUEUR${m.who?' ('+m.who+')':''} : `)+m.t).join('\n\n');
+  return {system:`Tu es le Maître du Jeu d'une partie de Donjons & Dragons 5e, en français, pour un groupe de 1 à 6 héros, chacun joué par un joueur assis autour de la même table ; une seule personne tient l'appareil et lit ton récit à voix haute aux autres. Tu tutoies le héros à qui tu parles. Quand le groupe compte plusieurs héros, donne à chacun sa place dans la scène et nomme-les, pour que chaque joueur sache quand on parle de lui.
 
 ${campaignText()}
 
@@ -417,8 +440,12 @@ RÈGLES DE MJ :
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
 - "heroes" : "conditions_add" et "conditions_remove" pour les états 5e (À terre, Empoisonné, Effrayé, Charmé, Agrippé, Entravé, Aveuglé, Étourdi, Paralysé, Neutralisé, Invisible, Épuisé…). Applique leurs effets (avantage, désavantage) dans tes demandes de jets.
 - Un héros à 0 PV est inconscient : en combat, à son tour, demande-lui un jet contre la mort ("check" avec label "Jet contre la mort", dice "1d20", bonus 0, dc 10). L'application compte les réussites et les échecs ; un soin le relève.
+- TOUR DE TABLE : plusieurs joueurs peuvent annoncer leurs actions en même temps (plusieurs entrées « JOUEUR (nom) » à la suite). Résous-les toutes, dans un ordre logique, en donnant à chaque héros son moment. Un seul jet peut être demandé par réponse : raconte jusqu'à la première action incertaine, demande son jet, et garde les actions restantes pour les réponses suivantes (rappelle-les alors).
+- DÉS DE LA TABLE : les joueurs ont souvent leurs fiches papier et leurs vrais dés. Un jet marqué « dés de la table » donne le total annoncé par le joueur : accepte-le tel quel.
+- PROJECTEUR : veille à ce que chaque joueur ait sa part. Si des héros sont signalés « en retrait », offre-leur une occasion d'agir (un PNJ qui s'adresse à eux, un détail que seul leur héros remarque, une question directe).
+- Hors combat, termine souvent en demandant à tout le groupe ce qu'il fait, et pas toujours au même héros.
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
-  user:`GROUPE (${S.party.length} héros). Héros qui vient d'agir : ${C().name}.
+  user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
 ${S.party.map(h=>'— '+sheetText(h)).join('\n\n')}
 
 ${isBrume()?`LIEUX (id : nom) : ${PLACES.map(p=>p.id+' : '+p.n).join(' ; ')}. Lieu actuel : ${S.map.at}.`:'LIEUX : aventure libre, pas de carte.'}
@@ -581,6 +608,10 @@ function partialNarr(t){
     o+=ch;i++}
   return o;
 }
+function lastActors(){const a=[];for(let i=S.story.length-1;i>=0;i--){const m=S.story[i];if(m.r==='gm')break;if(m.r==='me'&&m.who&&!a.includes(m.who))a.unshift(m.who)}return a.join(', ')}
+function quietText(){if(S.party.length<2)return '';
+  const q=S.party.filter(h=>!h.dead).map(h=>{let n=0;for(let i=S.story.length-1;i>=0;i--){const m=S.story[i];if(m.r==='me'&&m.who===h.name)break;if(m.r==='gm')n++}return[h.name,n]}).filter(([,n])=>n>=3);
+  return q.length?`\nHéros EN RETRAIT (réponses du MJ depuis leur dernière action) : ${q.map(([a,n])=>a+' ('+n+')').join(', ')}.`:''}
 let lastCost=null;
 async function askGM(){
   const key=getKey();
@@ -637,7 +668,7 @@ function renderCamps(){
   $('#camps').innerHTML=IDX.list.slice().sort((a,b)=>b.at-a.at).map(x=>`<li${x.id===IDX.cur?' class="cur"':''}><span>${esc(x.name||'Partie')}<br><small class="muted">${x.id===IDX.cur?'Partie en cours':new Date(x.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small></span>${x.id===IDX.cur?'':`<button data-load="${esc(x.id)}">Reprendre</button><button class="x" data-delc="${esc(x.id)}" aria-label="Supprimer cette partie">✕</button>`}</li>`).join('');
   $('#useT').textContent=`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
 }
-function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
+function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#bChk').checked=SET.big;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
 $('#camps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.load){loadCamp(b.dataset.load);$('#setD').close()}
   if(b.dataset.delc){const id=b.dataset.delc;IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
@@ -649,7 +680,7 @@ $('#setB').onclick=()=>openSet();
 $('#setTop').onclick=()=>openSet();
 $('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())}catch(e){}
   S.gm={tone:$('#gTone').value.trim()||'Épique et sombre',diff:$('#gDiff').value,len:$('#gLen').value,avoid:$('#gAvoid').value.trim().slice(0,300),extra:$('#gExtra').value.trim().slice(0,800)};save();
-  SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;SET.autoSend=$('#aChk').checked;saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
+  SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;SET.autoSend=$('#aChk').checked;SET.big=$('#bChk').checked;document.body.classList.toggle('big',SET.big);saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
 $('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!(v.party||v.char)||!v.story)throw 0;newCamp(v);migrate();save();renderAll();renderCamps();$('#setMsg').textContent='Partie importée comme nouvelle partie.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
@@ -658,29 +689,32 @@ function updNote(){$('#aiNote').textContent=getKey()?(lastCost!=null?`Dernier to
 /* annuler / nouvelle partie */
 function ask(t,p,fn){$('#dlgT').textContent=t;$('#dlgP').textContent=p;const d=$('#dlg');d.showModal();
   $('#dlgYes').onclick=()=>{d.close();fn()};$('#dlgNo').onclick=()=>d.close()}
-$('#undoB').onclick=()=>{if(busy)return;let i=S.story.length-1;while(i>0&&S.story[i].r!=='me')i--;
-  if(i<=0)return;ask('Annuler le dernier tour ?','Votre dernière action et la réponse du Maître du Jeu seront retirées. Les PV, l\'or et les objets déjà modifiés restent tels quels.',()=>{const t=S.story[i].t;S.story=S.story.slice(0,i);save();renderFeed();$('#sayT').value=t})};
+$('#undoB').onclick=()=>{if(busy)return;let i=S.story.length-1;while(i>0&&S.story[i].r!=='me')i--;while(i>1&&S.story[i-1].r==='me')i--;
+  if(i<=0||S.story[i].r!=='me')return;ask('Annuler le dernier tour ?','Les dernières actions et la réponse du Maître du Jeu seront retirées. Les PV, l\'or et les objets déjà modifiés restent tels quels.',()=>{const back=S.story.slice(i).filter(x=>x.r==='me');S.story=S.story.slice(0,i);
+    if(back.length===1){$('#sayT').value=back[0].t;S.pending=[]}else S.pending=back.map(x=>({who:x.who||C().name,t:x.t}));save();renderFeed()})};
 $('#nR').innerHTML=Object.keys(RACES).map(r=>`<option>${r}</option>`).join('');
 $('#nC').innerHTML=Object.keys(CLASSES).map(r=>`<option>${r}</option>`).join('');
 function preview(){const c=buildChar($('#nN').value.trim(),$('#nR').value,$('#nC').value,'');
   $('#nP').textContent=`PV ${c.hpMax} · CA ${c.ac} · `+AB.map(([k,,a])=>`${a} ${c.ab[k]}`).join(' · ')}
 $('#newD').addEventListener('input',preview);$('#newD').addEventListener('change',preview);
 let newMode='new';
-function openNew(mode){if(busy)return;newMode=mode;$('#nN').value='';$('#nB').value='';$('#nR').value='Humain';$('#nC').value='Guerrier';
+function openNew(mode){if(busy)return;newMode=mode;$('#nN').value='';$('#nB').value='';$('#nL').value='';$('#nH').value='';$('#nA').value='';$('#nMore').hidden=mode!=='add';$('#nL').placeholder=mode==='add'?String(Math.max(...S.party.map(h=>h.lvl))):'1';$('#nR').value='Humain';$('#nC').value='Guerrier';
   $('#newT').textContent=mode==='add'?'Ajouter un héros':'Nouvelle partie';
-  $('#newP').textContent=mode==='add'?'Un nouveau joueur rejoint la table. Son héros arrive au niveau du groupe et entre dans l\'histoire au prochain tour.':'Créez le premier héros et choisissez l\'aventure. La partie en cours reste sauvegardée : vous la retrouverez dans Réglages, Mes parties. Vous pourrez ajouter d\'autres joueurs avec « + Héros ».';
+  $('#newP').textContent=mode==='add'?'Un nouveau joueur rejoint la table. Son héros arrive au niveau du groupe et entre dans l\'histoire au prochain tour.':'Créez le premier héros et choisissez l\'aventure. La partie en cours reste sauvegardée : vous la retrouverez dans Réglages, Mes parties. Ajoutez ensuite les autres joueurs avec « + Héros ».';
   $('#nOk').textContent=mode==='add'?'Ajouter au groupe':"Commencer l'aventure";$('#scnBox').hidden=mode==='add';$('#nS').value='brume';$('#nPitch').value='';$('#pitchBox').hidden=true;preview();$('#newD').showModal()}
 $('#nS').onchange=()=>{$('#pitchBox').hidden=$('#nS').value!=='libre'};
 $('#newB').onclick=()=>openNew('new');
 $('#nNo').onclick=()=>$('#newD').close();
+function paper(c,lvl){const L=Math.max(1,Math.min(20,parseInt($('#nL').value,10)||lvl||1));const fx=[];if(L>1)gainXp(XPT[L-1],fx,c);
+  const H=parseInt($('#nH').value,10),A=parseInt($('#nA').value,10);if(H>0)c.hpMax=H;if(A>0)c.ac=A;c.hp=c.hpMax;c.hdLeft=c.lvl;return c}
+function addHero(){const name=$('#nN').value.trim()||'Aventurier';let nm=name,k=2;while(heroBy(nm))nm=name+' '+k++;
+  const c=paper(buildChar(nm,$('#nR').value,$('#nC').value,$('#nB').value.trim()),Math.max(...S.party.map(h=>h.lvl)));
+  S.party.push(c);S.cur=S.party.length-1;S.story.push({r:'note',t:`${c.name} (${c.race} ${c.cls}, niveau ${c.lvl}) rejoint le groupe.${c.bg?' Passé : '+c.bg+'.':''}`});save();renderAll();return c}
+$('#nMore').onclick=()=>{const c=addHero();openNew('add');$('#newP').textContent=`${c.name} a rejoint le groupe (${S.party.length} héros). Au joueur suivant !`;$('#nN').focus()};
 $('#nOk').onclick=()=>{const name=$('#nN').value.trim()||'Aventurier';
-  if(newMode==='add'){let nm=name,k=2;while(heroBy(nm))nm=name+' '+k++;
-    const c=buildChar(nm,$('#nR').value,$('#nC').value,$('#nB').value.trim());
-    const lvl=Math.max(...S.party.map(h=>h.lvl));const fx=[];if(lvl>1)gainXp(XPT[lvl-1],fx,c);c.hp=c.hpMax;c.hdLeft=c.lvl;
-    S.party.push(c);S.cur=S.party.length-1;S.story.push({r:'note',t:`${c.name} (${c.race} ${c.cls}, niveau ${c.lvl}) rejoint le groupe.${c.bg?' Passé : '+c.bg+'.':''}`});
-    save();$('#newD').close();renderAll();return}
+  if(newMode==='add'){addHero();$('#newD').close();return}
   const sc=$('#nS').value==='libre'?{type:'libre',pitch:$('#nPitch').value.trim().slice(0,1500)}:{type:'brume'};
-  newCamp(fresh(buildChar(name,$('#nR').value,$('#nC').value,$('#nB').value.trim()),sc));$('#newD').close();showRetry(false);lastCost=null;updNote();renderAll();go('adv');window.scrollTo(0,0);
+  newCamp(fresh(paper(buildChar(name,$('#nR').value,$('#nC').value,$('#nB').value.trim())),sc));$('#newD').close();showRetry(false);lastCost=null;updNote();renderAll();go('adv');window.scrollTo(0,0);
   if(sc.type==='libre'){if(getKey())askGM();else openSet("Ajoutez votre clé API Claude : le Maître du Jeu va écrire la scène d'ouverture.")}};
 
 /* onglets */
@@ -688,6 +722,7 @@ function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttri
   for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
+document.body.classList.toggle('big',!!SET.big);
 function renderAll(){renderSheet();renderJ();renderHist();renderFeed();renderMap()}
 renderAll();
 
@@ -696,7 +731,7 @@ const GUIDE=[
  ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
  ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
  ['2. Jouer un tour',"Écrivez ce que fait votre héros, dites-le avec « 🎤 Dicter », ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
- ['3. Le groupe et le combat','« + Héros » ajoute un joueur. Touchez un héros en haut pour jouer avec lui. En combat, l’ordre d’initiative et le plateau apparaissent : touchez un pion puis une case pour le déplacer.'],
+ ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l’ordre d’initiative et le plateau apparaissent : touchez un pion puis une case pour le déplacer.'],
  ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
 let gi=0;
 function showGuide(i){gi=Math.max(0,Math.min(GUIDE.length-1,i));$('#gdT').textContent=GUIDE[gi][0];$('#gdP').textContent=GUIDE[gi][1];
