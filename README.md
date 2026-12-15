@@ -12,6 +12,11 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Mode combat** : quand un combat commence, l'application tire l'initiative des héros et affiche l'ordre du tour avec les PV et la CA de chaque héros et ennemi. Le Maître du Jeu joue les ennemis à leur tour.
 - **Emplacements de sorts** : cases à cocher pour Magicien, Clerc, Barde et Rôdeur, selon le niveau. Le Maître du Jeu les coche quand un sort est lancé, et le repos long les rend.
 - **Carte** : carte de Brumecreuse et de ses environs. Le marqueur suit le groupe, les lieux visités s'allument, et un lieu caché apparaît quand on le découvre. Touchez un lieu puis « S'y rendre » pour y aller.
+- **Fiches du monde** : PNJ, lieux, objets, factions et règles maison que le Maître du Jeu ne doit pas oublier. Une fiche lui est rappelée dès que son nom ou un mot-clé revient dans l'histoire (ou toujours, si on le demande). Le Maître du Jeu crée lui-même des fiches pour les éléments importants.
+- **Consignes au Maître du Jeu** : ton, difficulté, longueur du récit, sujets à éviter et consignes libres, par partie (Réglages).
+- **Plateau de combat** : grille de 12 × 8 cases de 1,5 m avec un pion par héros et par ennemi. Le Maître du Jeu place et déplace les ennemis ; touchez un pion puis une case pour déplacer un héros.
+- **Portraits** : une image par héros, affichée sur la fiche, dans le groupe et sur le plateau.
+- **Guide de démarrage** au premier lancement, à revoir depuis les Réglages.
 - **Jets contre la mort et états** : un héros à 0 PV fait ses jets contre la mort (3 réussites : stable, 3 échecs : mort, 20 naturel : il se relève). Les états 5e (empoisonné, à terre, effrayé…) sont suivis par héros et ajoutés par le Maître du Jeu.
 - **Dés animés** : un d20 roule à l'écran avec un bruit de dés, en or pour un 20 naturel et en rouge pour un 1.
 - **Narration à voix haute** : le récit peut être lu automatiquement, ou à la demande avec « Écouter ».

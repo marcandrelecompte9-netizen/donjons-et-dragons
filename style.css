@@ -174,3 +174,29 @@ dialog select{width:100%}
 .camps button{min-height:36px;padding:4px 10px}
 dialog{max-height:90vh;overflow:auto}
 .hbtn{background:transparent;color:#efe8f6;border-color:#4a3c5e}
+/* plateau */
+.board{display:grid;gap:2px;margin-top:10px;background:var(--line);border:2px solid var(--line);border-radius:10px;overflow:hidden;touch-action:manipulation}
+.board .cell{aspect-ratio:1;background:light-dark(#efe7d4,#2a2333);cursor:pointer}
+.board .cell:hover{background:light-dark(#e2d6ba,#3a3047)}
+.tok{aspect-ratio:1;min-height:0;padding:0;border-radius:50%;margin:8%;display:grid;place-content:center;font:700 clamp(10px,2.6vw,15px) Cinzel,serif;color:#fff;border:2px solid #fff3;overflow:hidden;z-index:1}
+.tok img{width:100%;height:100%;object-fit:cover}
+.tok.hero{background:#2d7a3c}.tok.foe{background:#b8261f}
+.tok.cur{box-shadow:0 0 0 3px var(--gold)}.tok.sel{outline:3px solid var(--mist);outline-offset:2px}
+.tok.down{opacity:.4;filter:grayscale(1)}
+.small{font-size:13px;margin:6px 0 0}
+/* portraits */
+.portrait{width:84px;height:84px;border-radius:50%;overflow:hidden;background:var(--mistbg);display:grid;place-content:center;font:700 28px Cinzel,serif;color:var(--mist);flex:none}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
+.btn:focus-within,.vh:focus+.btn{outline:3px solid var(--mist)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.pc{grid-template-columns:auto minmax(0,1fr);column-gap:8px}
+.pc .av{grid-row:1/span 4;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#4a3c5e;display:grid;place-content:center;font:700 13px Cinzel,serif}
+.pc .av img{width:100%;height:100%;object-fit:cover}
+.pc.add{grid-template-columns:1fr}
+/* fiches */
+.lore.on{border-inline-start:3px solid var(--mist);padding-inline-start:8px}
+.lore span{white-space:pre-line}
+/* guide */
+#guideD{max-width:460px}
+.gdots{display:flex;gap:6px;margin:4px 0 14px}.gdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.gdots i.on{background:var(--mist)}

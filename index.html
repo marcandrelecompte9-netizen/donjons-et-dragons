@@ -45,6 +45,8 @@
   <div class="grid">
     <div class="card">
       <h2>Identité</h2>
+      <div class="row" style="margin-bottom:12px"><div id="portrait" class="portrait"></div>
+        <div><label class="btn" for="imgI">Choisir un portrait</label><input id="imgI" type="file" accept="image/*" class="vh"><button id="imgDel" hidden>Retirer</button><p id="imgMsg" class="muted"></p></div></div>
       <div class="f2">
         <div><label for="cName">Nom</label><input id="cName" data-c="name"></div>
         <div><label for="cRace">Race</label><input id="cRace" data-c="race"></div>
@@ -126,6 +128,9 @@
 
 <section id="jour" hidden>
   <div class="grid">
+    <div class="card" style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fiches du monde</h2><button class="pri" id="loreAdd">Nouvelle fiche</button></div>
+      <p class="muted">Les faits que le Maître du Jeu ne doit jamais oublier : PNJ, lieux, objets, factions, règles maison. Une fiche lui est rappelée dès que son nom ou un de ses mots-clés revient dans l'histoire. Il en crée aussi lui-même.</p>
+      <ul class="list" id="loreL"></ul></div>
     <div class="card"><h2>Quêtes</h2><ul class="list" id="l-quest"></ul><form class="row" data-l="quest"><input placeholder="Nouvelle quête" style="flex:1"><button>Ajouter</button></form></div>
     <div class="card"><h2>Personnages rencontrés</h2><ul class="list" id="l-npc"></ul><form class="row" data-l="npc"><input placeholder="Nom : note" style="flex:1"><button>Ajouter</button></form></div>
     <div class="card"><h2>Indices</h2><ul class="list" id="l-clue"></ul><form class="row" data-l="clue"><input placeholder="Nouvel indice" style="flex:1"><button>Ajouter</button></form></div>
@@ -146,6 +151,15 @@
   <p class="muted">Le Maître du Jeu utilise l'API Claude avec votre propre clé. Créez-la sur console.anthropic.com (Settings, API Keys). Elle reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.</p>
   <label class="lab" for="keyI">Clé API Claude</label>
   <input id="keyI" type="password" autocomplete="off" placeholder="sk-ant-…">
+  <h3 style="margin-top:16px">Cette partie : consignes au Maître du Jeu</h3>
+  <div class="f2">
+    <div><label class="lab" for="gTone">Ton</label><input id="gTone" list="tones" maxlength="60"><datalist id="tones"><option>Épique et sombre</option><option>Héroïque et lumineux</option><option>Horreur</option><option>Humour et légèreté</option><option>Mystère et enquête</option><option>Pour enfants</option></datalist></div>
+    <div><label class="lab" for="gDiff">Difficulté</label><select id="gDiff"><option>Facile</option><option>Normale</option><option>Difficile</option></select></div>
+    <div><label class="lab" for="gLen">Longueur du récit</label><select id="gLen"><option>Court</option><option>Moyen</option><option>Long</option></select></div>
+    <div><label class="lab" for="gAvoid">Sujets à éviter</label><input id="gAvoid" maxlength="300" placeholder="ex. araignées, violence crue"></div>
+  </div>
+  <label class="lab" for="gExtra" style="display:block;margin-top:8px">Autres consignes</label>
+  <textarea id="gExtra" rows="2" maxlength="800" placeholder="ex. Beaucoup de dialogues, des énigmes, pas de combat avant l'acte 2."></textarea>
   <h3 style="margin-top:16px">Maître du Jeu</h3>
   <label class="lab" for="mSel">Modèle Claude</label>
   <select id="mSel"></select>
@@ -157,7 +171,7 @@
   <p class="muted">Les parties sont enregistrées dans ce navigateur. Exportez-en une pour la garder ou la continuer sur un autre appareil.</p>
   <div class="row"><button id="expB">Exporter la partie</button><label class="lab" for="impI" style="flex:1">Importer :<input id="impI" type="file" accept="application/json,.json"></label></div>
   <p id="setMsg" class="muted"></p>
-  <div class="row" style="justify-content:flex-end"><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
+  <div class="row" style="justify-content:flex-end"><button id="guideB">Revoir le guide</button><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
 </dialog>
 <dialog id="newD">
   <h3 id="newT">Nouvelle partie</h3>
@@ -175,6 +189,18 @@
   <div class="row" style="justify-content:flex-end"><button id="nNo">Annuler</button><button class="pri" id="nOk">Commencer l'aventure</button></div>
 </dialog>
 <div id="dieFx" hidden role="status" aria-live="polite"><div class="die"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,3 94,27 94,73 50,97 6,73 6,27"/><polygon class="in" points="50,22 78,68 22,68"/><path class="in" d="M50 3 50 22M94 27 78 68M94 73 78 68M50 97 78 68M50 97 22 68M6 73 22 68M6 27 22 68M6 27 50 22M94 27 50 22"/></svg><span id="dieN"></span></div><p id="dieL"></p></div>
+<dialog id="loreD">
+  <h3>Fiche du monde</h3>
+  <div class="f2"><div><label class="lab" for="lfN">Nom</label><input id="lfN" maxlength="80"></div><div><label class="lab" for="lfT">Type</label><select id="lfT"></select></div></div>
+  <label class="lab" for="lfK" style="display:block;margin-top:8px">Mots-clés (séparés par des virgules)</label><input id="lfK" maxlength="200" placeholder="ex. l'aubergiste, la grosse dame">
+  <label class="lab" for="lfX" style="display:block;margin-top:8px">Ce qu'il faut savoir</label><textarea id="lfX" rows="5" maxlength="1200"></textarea>
+  <label class="tog"><input type="checkbox" id="lfA"> Toujours la rappeler au Maître du Jeu</label>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="lfDel">Supprimer</button><button id="lfNo">Annuler</button><button class="pri" id="lfOk">Enregistrer</button></div>
+</dialog>
+<dialog id="guideD">
+  <h3 id="gdT"></h3><p id="gdP"></p><div class="gdots" id="gdDots"></div>
+  <div class="row" style="justify-content:flex-end"><button id="gdPrev">Précédent</button><button class="pri" id="gdNext">Suivant</button></div>
+</dialog>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Annuler</button><button class="pri" id="dlgYes">Confirmer</button></div></dialog>
 
 <script type="module" src="app.js"></script>

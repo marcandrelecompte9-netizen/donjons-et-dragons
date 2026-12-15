@@ -94,6 +94,7 @@ if(!IDX.list.some(x=>x.id===IDX.cur))IDX.cur=IDX.list[0].id;
 let S;
 try{S=JSON.parse(localStorage.getItem(keyOf(IDX.cur)))}catch(e){}
 if(!S||!(S.party||S.char))S=fresh();
+const GW=12,GH=8;
 function migrate(){
   if(!S.party){S.party=[S.char];S.cur=0;delete S.char}
   if(!(S.cur>=0&&S.cur<S.party.length))S.cur=0;
@@ -102,6 +103,9 @@ function migrate(){
   if(S.memory==null)S.memory='';
   if(!S.scenario)S.scenario={type:'brume'};
   if(!S.usage)S.usage={turns:0,cost:0};
+  if(!S.lore)S.lore=[];
+  if(!S.gm)S.gm={tone:'Épique et sombre',diff:'Normale',len:'Moyen',avoid:'',extra:''};
+  if(!S.combat.pos)S.combat.pos={};
   for(const c of S.party)migrateChar(c);
 }
 function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
@@ -217,7 +221,7 @@ const heroBy=n=>S.party.find(h=>h.name.toLowerCase()===String(n||'').toLowerCase
 const skB=(name,ab,c=C())=>mod(c.ab[ab])+(c.sk[name]||0)*pbOf(c.lvl);
 function renderTop(){
   const c=C();
-  $('#party').innerHTML=S.party.map((h,i)=>`<button class="pc" data-pc="${i}" aria-pressed="${i===S.cur}"><b>${esc(h.name)}</b><small>Niv. ${h.lvl} · PV ${h.hp}/${h.hpMax} · CA ${h.ac}${i===S.cur?` · ${h.gold} po`:''}</small>${h.hp<=0?`<small class="neg">${h.dead?'Mort':h.stable?'Stable':'Inconscient'}</small>`:h.conds.length?`<small class="cd">${esc(h.conds.join(', '))}</small>`:''}<span class="hpbar"><i style="width:${Math.max(0,Math.min(100,h.hp/h.hpMax*100))}%"></i></span></button>`).join('')+`<button class="pc add" id="addHero" aria-label="Ajouter un héros">+ Héros</button>`;
+  $('#party').innerHTML=S.party.map((h,i)=>`<button class="pc" data-pc="${i}" aria-pressed="${i===S.cur}"><span class="av">${h.img?`<img src="${h.img}" alt="">`:esc(initials(h.name))}</span><b>${esc(h.name)}</b><small>Niv. ${h.lvl} · PV ${h.hp}/${h.hpMax} · CA ${h.ac}${i===S.cur?` · ${h.gold} po`:''}</small>${h.hp<=0?`<small class="neg">${h.dead?'Mort':h.stable?'Stable':'Inconscient'}</small>`:h.conds.length?`<small class="cd">${esc(h.conds.join(', '))}</small>`:''}<span class="hpbar"><i style="width:${Math.max(0,Math.min(100,h.hp/h.hpMax*100))}%"></i></span></button>`).join('')+`<button class="pc add" id="addHero" aria-label="Ajouter un héros">+ Héros</button>`;
   $('#hpNow').textContent=c.hp;$('#hpMaxV').textContent=c.hpMax;$('#pb').textContent=sg(pbOf(c.lvl));
   const nx=XPT[Math.min(19,c.lvl)];$('#xpNow').textContent=c.lvl>=20?`${c.xp} XP (maximum)`:`${c.xp} / ${nx} XP`;$('#xpBar').style.width=(c.lvl>=20?100:Math.max(0,Math.min(100,(c.xp-XPT[c.lvl-1])/(nx-XPT[c.lvl-1])*100)))+'%';$('#hdLeft').textContent=`${c.hdLeft} / ${c.lvl} (d${c.hd})`;
   $('#sayT').placeholder=`Que fait ${c.name} ?`;
@@ -232,6 +236,7 @@ function renderSheet(){
   $('#sks').innerHTML=SK.map(([n,a])=>`<select data-sk="${esc(n)}" aria-label="Maîtrise ${esc(n)}"><option value="0"${!c.sk[n]?' selected':''}>–</option><option value="1"${c.sk[n]==1?' selected':''}>Maîtrise</option><option value="2"${c.sk[n]==2?' selected':''}>Expertise</option></select><span>${esc(n)} <span class="muted">${AB.find(x=>x[0]===a)[2]}</span></span><button data-rsk="${esc(n)}">${sg(skB(n,a))}</button>`).join('');
   $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><b>${esc(w.n)}</b><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
   $('#dsBox').innerHTML=dsHtml(c);
+  $('#portrait').innerHTML=c.img?`<img src="${c.img}" alt="Portrait de ${esc(c.name)}">`:`<span>${esc(initials(c.name))}</span>`;$('#imgDel').hidden=!c.img;
   $('#conds').innerHTML=c.conds.length?c.conds.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-cd="${i}" aria-label="Retirer l'état ${esc(k)}">✕</button></span>`).join(''):'<span class="muted">Aucun état</span>';
   const sm=slotMax(c);$('#slotsCard').hidden=!sm.length;
   $('#slots').innerHTML=sm.map((n,l)=>`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`).join('');
@@ -273,12 +278,18 @@ $('#healB').onclick=()=>{C().hp=Math.min(C().hpMax,C().hp+(+$('#hpAmt').value||0
 $('#wAdd').onclick=()=>{const n=$('#wN').value.trim(),dd=$('#wD').value.trim()||'1d6';if(!n)return;
   if(!rollF(dd)){$('#wD').value='';$('#wD').placeholder='ex. 1d8';return}
   C().weapons.push({n,a:$('#wA').value,d:dd});$('#wN').value='';$('#wD').value='';save();renderSheet()};
+$('#imgI').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const bmp=await createImageBitmap(f);const z=160,cv=document.createElement('canvas');cv.width=cv.height=z;const g=cv.getContext('2d');
+    const s0=Math.min(bmp.width,bmp.height);g.drawImage(bmp,(bmp.width-s0)/2,(bmp.height-s0)/2,s0,s0,0,0,z,z);
+    C().img=cv.toDataURL('image/jpeg',0.82);save();renderSheet();renderFeed()}catch(x){$('#imgMsg').textContent="Image illisible. Essayez un fichier JPEG ou PNG."}};
+$('#imgDel').onclick=()=>{delete C().img;save();renderSheet();renderFeed()};
 $('#cSel').innerHTML=CONDS.map(k=>`<option>${k}</option>`).join('');
 $('#cAdd').onclick=()=>{const c=C(),k=$('#cSel').value;if(!c.conds.includes(k)){c.conds.push(k);save();renderSheet()}};
 $('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').value.trim();if(!v)return;C().items.push(v);$('#itI').value='';save();renderSheet()});
 
 /* ---------- journal ---------- */
 function renderJ(){
+  renderLore();
   for(const k of ['quest','npc','clue'])
     $('#l-'+k).innerHTML=S.journal[k].map((x,i)=>`<li class="${x.d?'done':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${esc(x.t)}</span><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`).join('')||'<li class="muted">Rien pour l\'instant</li>';
   if(document.activeElement!==$('#jNotes'))$('#jNotes').value=S.journal.notes||'';
@@ -287,6 +298,31 @@ $('#jour').addEventListener('submit',e=>{e.preventDefault();const f=e.target,i=f
 $('#jour').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const[k,i]=b.dataset.del.split(':');S.journal[k].splice(+i,1);save();renderJ()});
 $('#jour').addEventListener('change',e=>{if(e.target.dataset.q){S.journal.quest[+e.target.dataset.q].d=e.target.checked;save();renderJ()}});
 $('#jNotes').addEventListener('input',e=>{S.journal.notes=e.target.value;save()});
+
+/* ---------- fiches du monde ---------- */
+const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const keysOf=c=>[c.name,...String(c.keys||'').split(',')].map(k=>norm(k).trim()).filter(k=>k.length>=3);
+function activeLore(){
+  const recent=norm(S.story.slice(-8).map(m=>m.t).join(' ')+' '+S.memory);
+  return S.lore.filter(c=>c.always||keysOf(c).some(k=>recent.includes(k)));
+}
+const LORE_TYPES=['PNJ','Lieu','Objet','Faction','Règle','Autre'];
+let loreEdit=null;
+function renderLore(){
+  const act=new Set(activeLore().map(c=>c.id));
+  $('#loreL').innerHTML=S.lore.length?S.lore.map(c=>`<li class="lore${act.has(c.id)?' on':''}"><span><b>${esc(c.name)}</b> <small class="muted">${esc(c.type||'Autre')}${c.always?' · toujours rappelée':act.has(c.id)?' · rappelée en ce moment':''}${c.by==='gm'?' · par le MJ':''}</small><br>${esc(c.text)}</span><button class="x" data-le="${esc(c.id)}" aria-label="Modifier">Modifier</button></li>`).join(''):'<li class="muted">Aucune fiche. Ajoutez un PNJ, un lieu ou une règle maison que le Maître du Jeu ne doit jamais oublier.</li>';
+}
+function openLore(id){loreEdit=id||null;const c=S.lore.find(x=>x.id===id)||{name:'',type:'PNJ',keys:'',text:'',always:false};
+  $('#lfN').value=c.name;$('#lfT').value=c.type||'Autre';$('#lfK').value=c.keys||'';$('#lfX').value=c.text;$('#lfA').checked=!!c.always;$('#lfDel').hidden=!id;$('#loreD').showModal()}
+$('#lfT').innerHTML=LORE_TYPES.map(t=>`<option>${t}</option>`).join('');
+$('#loreAdd').onclick=()=>openLore();
+$('#loreL').addEventListener('click',e=>{const b=e.target.closest('[data-le]');if(b)openLore(b.dataset.le)});
+$('#lfNo').onclick=()=>$('#loreD').close();
+$('#lfOk').onclick=()=>{const name=$('#lfN').value.trim(),text=$('#lfX').value.trim();if(!name||!text){$('#lfN').focus();return}
+  const d={name,type:$('#lfT').value,keys:$('#lfK').value.trim(),text:text.slice(0,1200),always:$('#lfA').checked};
+  const c=S.lore.find(x=>x.id===loreEdit);if(c)Object.assign(c,d);else S.lore.push({id:Date.now().toString(36),by:'me',...d});
+  save();renderLore();$('#loreD').close()};
+$('#lfDel').onclick=()=>{S.lore=S.lore.filter(x=>x.id!==loreEdit);save();renderLore();$('#loreD').close()};
 
 /* ---------- aventure ---------- */
 const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
@@ -359,6 +395,9 @@ RÈGLES DE MJ :
 - "check" : remplis "who" avec le nom du héros qui doit lancer, et utilise SON bonus.
 - "next" : nom du héros qui doit agir maintenant (en combat, celui dont c'est le tour). Termine la narration en t'adressant à lui.
 - "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
+- "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
+- Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 1 paragraphe ; Moyen : 2 à 3 ; Long : 3 à 5), sujets à éviter.
+- En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
 - "heroes" : "conditions_add" et "conditions_remove" pour les états 5e (À terre, Empoisonné, Effrayé, Charmé, Agrippé, Entravé, Aveuglé, Étourdi, Paralysé, Neutralisé, Invisible, Épuisé…). Applique leurs effets (avantage, désavantage) dans tes demandes de jets.
 - Un héros à 0 PV est inconscient : en combat, à son tour, demande-lui un jet contre la mort ("check" avec label "Jet contre la mort", dice "1d20", bonus 0, dc 10). L'application compte les réussites et les échecs ; un soin le relève.
@@ -372,6 +411,12 @@ ${combatText()}
 
 MÉMOIRE DE CAMPAGNE (tenue par toi) :
 ${S.memory||'(début de la partie)'}
+
+INSTRUCTIONS DES JOUEURS (à respecter) : ton ${S.gm.tone} ; difficulté ${S.gm.diff} ; longueur du récit ${S.gm.len}${S.gm.avoid?` ; à éviter : ${S.gm.avoid}`:''}${S.gm.extra?` ; autres consignes : ${S.gm.extra}`:''}.
+
+FICHES DU MONDE rappelées (faits établis, ne les contredis jamais) :
+${activeLore().map(c=>`- ${c.name} (${c.type||'Autre'}) : ${c.text}`).join('\n')||'(aucune)'}
+Autres fiches existantes : ${S.lore.filter(c=>!activeLore().includes(c)).map(c=>c.name).join(', ')||'aucune'}.
 
 JOURNAL : Quêtes : ${j.quest.map(q=>q.t+(q.d?' (terminée)':'')).join(' ; ')||'aucune'}. PNJ : ${j.npc.map(x=>x.t).join(' ; ')||'aucun'}. Indices : ${j.clue.map(x=>x.t).join(' ; ')||'aucun'}.
 
@@ -394,6 +439,9 @@ function heroFx(c,h,fx){
 function applyFx(o){
   const fx=[];
   for(const h of [].concat(o.heroes||[])){const c=heroBy(h&&h.name)||(S.party.length===1?S.party[0]:null);if(c)heroFx(c,h,fx)}
+  for(const lc of [].concat(o.lore_cards||[]))if(lc&&lc.name&&lc.text){const ex=S.lore.find(x=>norm(x.name)===norm(lc.name));
+    const d={type:LORE_TYPES.includes(lc.type)?lc.type:'Autre',keys:String(lc.keys||'').slice(0,200),text:String(lc.text).slice(0,1200)};
+    if(ex){if(ex.by==='gm')Object.assign(ex,d)}else{S.lore.push({id:Date.now().toString(36)+S.lore.length,by:'gm',name:String(lc.name).slice(0,80),always:false,...d});fx.push({t:'Fiche du monde : '+lc.name})}}
   for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t});fx.push({t:'Nouveau PNJ : '+n.name})}}
   for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl});fx.push({t:'Nouvel indice'})}
   for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{S.journal.quest.push({t:q.title,d:!!q.done});fx.push({t:'Nouvelle quête'})}}
@@ -403,9 +451,15 @@ function applyFx(o){
 /* ---------- combat ---------- */
 function updateCombat(cb){
   const was=S.combat.active;
-  if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
+  if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{},pos:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
   S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
   S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0)}));
+  const P=S.combat.pos=S.combat.pos||{};const cl=v=>(n,m)=>Math.max(0,Math.min(m-1,Math.round(+n||0)));const cx=cl(),cy=cl();
+  for(const e of [].concat(cb.enemies||[]))if(e&&e.name&&(e.x||e.y))P[e.name]=[cx(e.x,GW),cy(e.y,GH)];
+  for(const h of [].concat(cb.heroes_pos||[])){const hh=heroBy(h&&h.name);if(hh&&(h.x||h.y))P[hh.name]=[cx(h.x,GW),cy(h.y,GH)]}
+  // placement par défaut : héros à gauche, ennemis à droite
+  S.party.forEach((h,i)=>{if(!P[h.name])P[h.name]=[1,Math.min(GH-1,2+i)]});
+  S.combat.enemies.forEach((e,i)=>{if(!P[e.name])P[e.name]=[GW-2-(i>=GH?1:0),i%GH]});
   const roll=[];for(const h of S.party)if(S.combat.init[h.name]==null){const r=rollF('1d20'+sg(mod(h.ab.dex)));S.combat.init[h.name]=r.tot;roll.push(`${h.name} ${r.tot}`)}
   if(roll.length)S.story.push({r:'roll',t:'Initiative : '+roll.join(', ')});
 }
@@ -415,13 +469,29 @@ function order(){
 }
 function combatText(){
   if(!S.combat.active)return 'COMBAT : aucun en cours.';
-  return `COMBAT EN COURS, round ${S.combat.round}. Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.hero?', héros':''})`).join(' → ')}.`;
+  const P=S.combat.pos||{};
+  return `COMBAT EN COURS, round ${S.combat.round}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
 }
+let pick=null;
+const initials=n=>String(n).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 function renderCombat(){
   const el=$('#cbt');if(!S.combat.active){el.hidden=true;return}
-  el.hidden=false;
-  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Combat · round ${S.combat.round}</h3><button id="endCbt">Fin du combat</button></div><ol class="ini">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}</small></span><span class="hpbar"><i style="width:${Math.max(0,Math.min(100,x.hp/x.hpMax*100))}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></li>`).join('')}</ol>`;
+  el.hidden=false;const P=S.combat.pos||{};const cur=C().name;
+  const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;
+    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}"${h&&h.img?` data-img="1"`:''}>${h&&h.img?`<img src="${h.img}" alt="">`:esc(initials(x.n))}</button>`}).join('');
+  const cells=Array.from({length:GW*GH},(_,i)=>`<span class="cell" style="grid-column:${i%GW+1};grid-row:${Math.floor(i/GW)+1}" data-cell="${i%GW},${Math.floor(i/GW)}"></span>`).join('');
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Combat · round ${S.combat.round}</h3><button id="endCbt">Fin du combat</button></div>
+  <div class="board" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>
+  <p class="muted small">${pick?`Touchez une case pour déplacer ${esc(pick)}.`:'Touchez un pion puis une case pour le déplacer. Une case fait 1,5 m.'}</p>
+  <ol class="ini">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}</small></span><span class="hpbar"><i style="width:${Math.max(0,Math.min(100,x.hp/x.hpMax*100))}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></li>`).join('')}</ol>`;
 }
+$('#cbt').addEventListener('click',e=>{
+  const t=e.target.closest('[data-tok]');if(t){pick=pick===t.dataset.tok?null:t.dataset.tok;renderCombat();return}
+  const c=e.target.closest('[data-cell]');if(c&&pick){const[x,y]=c.dataset.cell.split(',').map(Number);
+    const taken=Object.entries(S.combat.pos).some(([n,p])=>n!==pick&&p[0]===x&&p[1]===y);
+    if(!taken){const o=S.combat.pos[pick];S.combat.pos[pick]=[x,y];const d=o?Math.max(Math.abs(o[0]-x),Math.abs(o[1]-y))*1.5:0;
+      S.story.push({r:'note',t:`${pick} se déplace en case ${x},${y}${d?` (${String(d).replace('.',',')} m)`:''}.`});pick=null;save();renderFeed()}return}
+});
 $('#cbt').addEventListener('click',e=>{if(e.target.id!=='endCbt'||busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme. Le Maître du Jeu en sera informé.',()=>{updateCombat(null);save();renderFeed()})});
 
 /* ---------- carte ---------- */
@@ -465,9 +535,10 @@ const SCHEMA=obj({
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
   heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
-  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int})}}),
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
+  lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},
   npcs:{type:'array',items:obj({name:str,note:str})},
   clues:{type:'array',items:str},
   quests:{type:'array',items:obj({title:str,done:{type:'boolean'}})},
@@ -550,7 +621,7 @@ function renderCamps(){
   $('#camps').innerHTML=IDX.list.slice().sort((a,b)=>b.at-a.at).map(x=>`<li${x.id===IDX.cur?' class="cur"':''}><span>${esc(x.name||'Partie')}<br><small class="muted">${x.id===IDX.cur?'Partie en cours':new Date(x.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small></span>${x.id===IDX.cur?'':`<button data-load="${esc(x.id)}">Reprendre</button><button class="x" data-delc="${esc(x.id)}" aria-label="Supprimer cette partie">✕</button>`}</li>`).join('');
   $('#useT').textContent=`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
 }
-function openSet(msg){$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
+function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
 $('#camps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.load){loadCamp(b.dataset.load);$('#setD').close()}
   if(b.dataset.delc){const id=b.dataset.delc;IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
@@ -561,6 +632,7 @@ function newCamp(st){save();const id=Date.now().toString(36);IDX.list.push({id,n
 $('#setB').onclick=()=>openSet();
 $('#setTop').onclick=()=>openSet();
 $('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())}catch(e){}
+  S.gm={tone:$('#gTone').value.trim()||'Épique et sombre',diff:$('#gDiff').value,len:$('#gLen').value,avoid:$('#gAvoid').value.trim().slice(0,300),extra:$('#gExtra').value.trim().slice(0,800)};save();
   SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
 $('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
@@ -604,5 +676,20 @@ function renderAll(){renderSheet();renderJ();renderHist();renderFeed();renderMap
 renderAll();
 
 updNote();save();
+const GUIDE=[
+ ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
+ ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
+ ['2. Jouer un tour',"Écrivez ce que fait votre héros, ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
+ ['3. Le groupe et le combat','« + Héros » ajoute un joueur. Touchez un héros en haut pour jouer avec lui. En combat, l’ordre d’initiative et le plateau apparaissent : touchez un pion puis une case pour le déplacer.'],
+ ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
+let gi=0;
+function showGuide(i){gi=Math.max(0,Math.min(GUIDE.length-1,i));$('#gdT').textContent=GUIDE[gi][0];$('#gdP').textContent=GUIDE[gi][1];
+  $('#gdDots').innerHTML=GUIDE.map((_,k)=>`<i class="${k===gi?'on':''}"></i>`).join('');$('#gdPrev').disabled=gi===0;$('#gdNext').textContent=gi===GUIDE.length-1?'Commencer':'Suivant'}
+function openGuide(){showGuide(0);$('#guideD').showModal()}
+$('#gdPrev').onclick=()=>showGuide(gi-1);
+$('#gdNext').onclick=()=>{if(gi<GUIDE.length-1)showGuide(gi+1);else{$('#guideD').close();SET.guided=true;saveSet();if(!getKey())openSet()}};
+$('#guideD').addEventListener('close',()=>{SET.guided=true;saveSet()});
+$('#guideB').onclick=()=>{$('#setD').close();openGuide()};
+if(!SET.guided)openGuide();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
