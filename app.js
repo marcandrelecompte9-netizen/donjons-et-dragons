@@ -407,6 +407,7 @@ function checkHtml(ck,id){return `<div class="check"><span>Jet demandé${ck.who?
 function renderFeed(){
   const last=S.story.length-1;
   $('#feed').innerHTML=S.story.map((m,i)=>{
+    if(m.h)return '';
     if(m.r==='me')return`<div class="me">${m.who&&S.party.length>1?`<b>${esc(m.who)} : </b>`:''}${esc(m.t)}</div>`;
     if(m.r==='roll')return`<div class="roll">🎲 ${esc(m.t)}</div>`;
     if(m.r==='note')return`<div class="roll note">${esc(m.t)}</div>`;
@@ -487,10 +488,10 @@ function prompt(){
 ${campaignText()}
 
 RÈGLES DE MJ :
-- Raconte de façon vivante en 2 à 4 courts paragraphes, avec sens, dialogues de PNJ et ambiance. Termine sur une situation ouverte. Ne décide jamais des actions, paroles ou pensées du joueur.
+- SOIS BREF : le récit est lu à voix haute à toute la table après chaque action. Va droit à l'essentiel : ce qui se passe, une image forte, une réplique de PNJ si utile, puis la question au joueur. Respecte la longueur demandée (voir INSTRUCTIONS DES JOUEURS) ; en combat, 2 à 4 phrases par réponse, quelle que soit la longueur choisie. Ne répète pas ce que le joueur vient d'annoncer, ne résume pas la scène déjà décrite, n'explique pas les règles. N'écris pas le jet demandé, son bonus ni son DD dans le récit : l'application les affiche déjà. Les dés des ennemis tiennent en une ligne courte (ex. « Goule : 16 contre CA 14, touché, 5 dégâts. »). Termine sur une situation ouverte. Ne décide jamais des actions, paroles ou pensées du joueur.
 - Si l'action du joueur est incertaine (discrétion, vol, persuasion, attaque, perception…), raconte seulement la tentative et demande un jet dans "check" ; ne raconte PAS le résultat. Utilise le bonus exact de la fiche. Pour une attaque, demande d'abord le jet d'attaque (DD = CA de l'ennemi), puis, si elle touche, un jet de dégâts ("dice" comme "1d8+1d6" si attaque sournoise, "dc": 0).
 - Si le dernier message est un JET DU JOUEUR, raconte la conséquence (réussite si total ≥ DD ; 20 naturel = critique).
-- Tu lances toi-même les dés des ennemis et les annonces dans le récit (ex. « Le cultiste attaque : 16 contre ta CA 14, touché, 5 dégâts »). Combat dangereux mais juste ; à 0 PV le héros tombe inconscient.
+- Tu lances toi-même les dés des ennemis et les annonces brièvement dans le récit. Combat dangereux mais juste ; à 0 PV le héros tombe inconscient.
 - Reporte dans "npcs", "clues" et "quests" seulement les nouveautés, pas ce qui est déjà au journal.
 - "choices" : 3 actions courtes que le joueur pourrait tenter (vide si un jet est demandé).
 - XP (dans "heroes") : 0 le plus souvent. Donne l'XP des monstres vaincus selon les règles 5e (ex. gobelin 50, cultiste 25, bandit 25, loup 50, goule 200), et 50 à 300 XP pour une étape importante de l'enquête ou une belle idée. Paliers : niveau 2 à 300 XP, niveau 3 à 900, niveau 4 à 2 700, niveau 5 à 6 500.
@@ -499,9 +500,9 @@ RÈGLES DE MJ :
 - "heroes" : une entrée par héros touché ce tour, avec son nom exact, "hp" (variation des PV, négative pour des dégâts), "gold", "xp", objets gagnés ou perdus et "slots_used" (niveau de chaque emplacement de sort dépensé, ex. [1]). Ignore les héros que rien ne touche. L'XP d'un combat ou d'une étape se partage entre les héros présents.
 - "check" : remplis "who" avec le nom du héros qui doit lancer, et utilise SON bonus.
 - "next" : nom du héros qui doit agir maintenant (en combat, celui dont c'est le tour). Termine la narration en t'adressant à lui.
-- "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Dès que tous les ennemis sont vaincus, en fuite ou se rendent, mets active false DANS LA MÊME RÉPONSE, raconte la fin du combat (butin, état des héros), accorde l'XP et propose la suite : ne laisse jamais la table sans réponse après un combat. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
+- "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Dès que tous les ennemis sont vaincus, en fuite ou se rendent, mets active false DANS LA MÊME RÉPONSE, raconte brièvement la fin du combat, accorde l'XP et enchaîne : ne laisse jamais la table sans réponse après un combat. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
 - "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
-- Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 1 paragraphe ; Moyen : 2 à 3 ; Long : 3 à 5), sujets à éviter.
+- Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 2 à 4 phrases ; Moyen : 1 ou 2 courts paragraphes ; Long : 3 paragraphes au plus), sujets à éviter.
 - En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
 - PLAN DE COMBAT : au début de chaque combat, dessine le terrain dans "combat.obstacles" avec des rectangles (x, y = coin haut gauche, w, h = largeur et hauteur en cases) qui correspondent à la scène décrite : murs d'une pièce, piliers, tables, arbres, rochers, eau, broussailles, feu, fosses, portes. Laisse des passages et de la place pour manœuvrer ; 4 à 12 rectangles suffisent. Ensuite, renvoie une liste vide si le terrain ne change pas, ou la liste COMPLÈTE si quelque chose change (mur détruit, feu qui se propage). Applique les effets : mur, rocher, arbre, colonne, fosse infranchissables ; meuble, broussailles, eau, feu = terrain difficile (chaque case coûte 3 m) ; abri partiel +2 CA et JS DEX, trois quarts +5, total = impossible à cibler ; un mur bloque la ligne de vue ; le feu inflige 1d10.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
@@ -604,7 +605,7 @@ function upcoming(){const o=order().filter(x=>x.hero||x.hp>0);const t=turnOf();i
 function stepTurn(dir){const o=order().filter(x=>x.hero?!heroBy(x.n).dead:x.hp>0);if(!o.length)return;let i=o.findIndex(x=>x.n===S.combat.turn);
   if(i<0)i=dir>0?-1:0;let j=i+dir;if(j>=o.length){j=0;S.combat.round++}else if(j<0){j=o.length-1;S.combat.round=Math.max(1,S.combat.round-1)}
   S.combat.turn=o[j].n;const h=heroBy(o[j].n);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed();
-  if(dir>0&&!h&&!busy&&getKey()){S.story.push({r:'note',t:`Au tour de ${o[j].n} : le Maître du Jeu le fait agir.`});save();askGM()}}
+  if(dir>0&&!h&&!busy&&getKey()){S.story.push({r:'note',h:1,t:`Au tour de ${o[j].n} : le Maître du Jeu le fait agir.`});save();askGM()}}
 /* cases atteignables : vitesse en cases, terrain difficile ×2, obstacles et ennemis bloquent */
 function reach(name){const P=S.combat.pos||{},p=P[name];if(!p)return {};const h=heroBy(name);
   const sp=Math.floor((h?(+h.speed||9):9)/1.5)*(h&&h.conds.some(c=>/Entravé|Agrippé|Paralysé|Étourdi|Inconscient/.test(c))?0:1);
@@ -623,7 +624,7 @@ function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const R=pi
   const used=[...new Set(Object.values(S.combat.obs||{}))];
   const legend=used.length?`<div class="oleg">${used.map(t=>`<span><i class="ob ob-${t}"></i>${esc(OBST[t].n)}${OBST[t].b?' · infranchissable':OBST[t].d?' · terrain difficile':''}${OBST[t].c?' · abri '+OBST[t].c:''}</span>`).join('')}</div>`:'';
   const tools=`<div class="ttool"><button id="terrB" aria-pressed="${!!terrain}">${terrain?'Terminer le terrain':'Modifier le terrain'}</button>${terrain?`<select id="terrT" aria-label="Obstacle à poser">${Object.entries(OBST).map(([k,o])=>`<option value="${k}"${terrain===k?' selected':''}>${esc(o.n)}</option>`).join('')}<option value="x"${terrain==='x'?' selected':''}>Effacer</option></select>`:''}</div>`;
-  const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : les cases claires sont à sa portée ce tour (${Math.floor(((heroBy(pick)||{}).speed||9)/1.5)} cases). Touchez une case pour le déplacer.`:'Touchez un pion pour voir où il peut aller, puis une case pour le déplacer. Une case fait 1,5 m.';
+  const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : cases vertes = à sa portée ce tour.`:'Touchez un pion pour le déplacer (1 case = 1,5 m).';
   return `<div class="board${terrain?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>${legend}<p class="muted small">${help}</p>${tools}`}
 let selC=null;
 function renderCombat(){
@@ -644,7 +645,7 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
     <div class="chips">${cs.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-crm="${i}" aria-label="Retirer ${esc(k)}">✕</button></span>`).join('')||'<span class="muted small">Aucun état</span>'}</div>
     <div class="row"><select id="cdCond" style="flex:1" aria-label="État">${CONDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button data-cadd="1">Ajouter l'état</button></div>
     <div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
-  const log=S.story.slice(S.combat.start||0).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${m.who&&!m.t.startsWith(m.who)?esc(m.who)+' : ':''}${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
+  const log=S.story.slice(S.combat.start||0).filter(m=>!m.h).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${m.who&&!m.t.startsWith(m.who)?esc(m.who)+' : ':''}${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
   box.innerHTML=`<div class="card cbnow">
       <div class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></div>
       <div class="who">${t?`<span class="lab">Au tour de</span><b class="${t.hero?'hero':'foe'}">${esc(t.n)}</b><span class="muted">${t.hero?'Héros':'Ennemi'} · PV ${t.hp}/${t.hpMax} · CA ${t.ac}</span>`:`<span class="lab">Au tour de</span><b>—</b><span class="muted">Touchez « Tour suivant » pour commencer.</span>`}
@@ -654,7 +655,7 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
     ${S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:''}${gmCard()}${actPanel(t)}
     <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
     <div class="cbgrid">
-      <div class="card tight"><h3>Ordre d'initiative</h3><p class="muted small">Touchez un combattant pour modifier ses PV, ses états ou son initiative.</p>
+      <div class="card tight"><h3>Ordre d'initiative</h3>
         <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
       </div>
       <div class="cs-col">
@@ -675,7 +676,7 @@ function coverBetween(a,b){if(!a||!b)return '';const n=Math.max(Math.abs(b[0]-a[
   return best}
 const distM=(a,b)=>a&&b?Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))*1.5:null;
 function actPanel(t){if(!t)return '';
-  if(!t.hero)return t.hp>0?`<div class="card tight acts"><h3>Tour de ${esc(t.n)}</h3><p class="muted small">C'est un ennemi : le Maître du Jeu décide de ce qu'il fait.</p><div class="row"><button class="pri" data-act="foe">Le Maître du Jeu fait jouer ${esc(t.n)}</button></div></div>`:'';
+  if(!t.hero)return t.hp>0?`<div class="card tight acts"><h3>Tour de ${esc(t.n)}</h3><div class="row"><button class="pri" data-act="foe">Le Maître du Jeu fait jouer ${esc(t.n)}</button></div></div>`:'';
   const h=heroBy(t.n);if(!h||h.dead)return '';if(h.hp<=0)return `<div class="card tight acts"><h3>Tour de ${esc(h.name)}</h3><p>${esc(h.name)} est à terre : faites son jet contre la mort (encadré rouge dans l'onglet Aventure).</p></div>`;
   const P=S.combat.pos||{},me=P[h.name];
   const foes=S.combat.enemies.filter(e=>e.hp>0).map(e=>{const d=distM(me,P[e.name]),c=coverBetween(me,P[e.name]);return `<option value="${esc(e.name)}">${esc(e.name)}${d!=null?` · ${String(d).replace('.',',')} m`:''}${c?` · abri ${c}`:''}</option>`}).join('');
@@ -688,9 +689,9 @@ function actPanel(t){if(!t)return '';
       <label class="lab">Cible<select id="aT">${foes||'<option value="">Aucun ennemi debout</option>'}${allies?`<optgroup label="Alliés">${allies}</optgroup>`:''}</select></label></div>
     <div class="abtn"><button class="pri" data-act="atk">⚔️ Attaquer / lancer</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
     <form id="aF" class="row"><input id="aX" placeholder="Autre chose (ex. je renverse la table)" aria-label="Autre action" style="flex:1"><button>Envoyer</button></form>
-    <p class="muted small" id="cbMsg">Le déplacement se fait sur le plateau. L'action part au Maître du Jeu, qui demande les jets.</p></div>`}
+    <p class="muted small" id="cbMsg" aria-live="polite"></p></div>`}
 function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont vaincus.');return}const t=turnOf();if(!t)return;
-  if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
+  if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',h:1,t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
   const h=heroBy(t.n);if(!h)return;const w=($('#aW')||{}).value||'',tg=($('#aT')||{}).value||'';const P=S.combat.pos||{};
   const ex=()=>{if(!tg)return '';const d=distM(P[h.name],P[tg]),c=coverBetween(P[h.name],P[tg]);return ` (${d!=null?`à ${String(d).replace('.',',')} m`:''}${c?`${d!=null?', ':''}${c==='total'?'pas de ligne de vue':'abri '+c}`:''})`.replace(' ()','')};
   const txt={atk:w.startsWith('s:')?`${h.name} lance ${w.slice(2)}${tg?` sur ${tg}`:''}${ex()}.`:`${h.name} attaque ${tg||'l\'ennemi le plus proche'} avec ${w.slice(2)||'son arme'}${ex()}.`,
@@ -699,7 +700,7 @@ function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont v
   if(txt)send(txt)}
 /* fin de combat décidée à la table : le MJ conclut aussitôt (butin, XP, suite) */
 function endFight(why){if(busy)return;updateCombat(null);selC=null;pick=null;terrain=null;
-  S.story.push({r:'note',t:`${why} Le combat est terminé : raconte comment il se conclut (sort des ennemis, état des héros, butin éventuel), accorde l'XP, puis enchaîne sur la suite de l'aventure. Ne relance pas de combat sauf si un nouvel ennemi arrive.`});
+  S.story.push({r:'note',h:1,t:`${why} Le combat est terminé : conclus-le brièvement (sort des ennemis, butin éventuel), accorde l'XP et enchaîne sur la suite. Ne relance pas de combat sauf si un nouvel ennemi arrive.`});
   save();renderFeed();go('adv');askGM()}
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
