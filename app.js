@@ -417,7 +417,7 @@ $('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').val
 
 /* ---------- journal ---------- */
 /* ---------- journal : sous-onglets, recherche, nouveautés ---------- */
-const JT=[['quest','🎯 Quêtes'],['npc','👥 PNJ'],['clue','🔎 Indices'],['lore','📚 Fiches'],['chron','📜 Chroniques'],['ach','🏆 Succès'],['notes','✏️ Notes']];
+const JT=[['quest','🎯 Quêtes'],['npc','👥 PNJ'],['clue','🔎 Indices'],['lore','📚 Fiches'],['chron','📜 Chroniques'],['notes','✏️ Notes']];
 let qf='',jEdit='';
 const jNew=k=>k==='lore'?S.lore.filter(x=>x.n).length:(S.journal[k]||[]).filter(x=>x.n).length;
 function jBadge(){const n=['quest','npc','clue','lore'].reduce((a,k)=>a+jNew(k),0),b=document.querySelector('nav button[data-t=jour]');if(!b)return;
@@ -428,7 +428,7 @@ function jItem(k,x,i){const raw=x.t;let body;
   else body=(x.h?`<span class="qh">${esc(x.h)}</span> `:'')+esc(raw);
   return `<li class="${x.d?'done':''}${x.n?' new':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${body}${x.n?' <i class="ndot" title="Nouveau"></i>':''}</span><button class="x" data-ed="${k}:${i}" aria-label="Modifier">✎</button><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`}
 function renderJ(){
-  const jt=SET.jt||'quest';
+  if(SET.jt==='ach')SET.jt='quest';const jt=SET.jt||'quest';
   renderLore();
   const Q=S.journal.quest.map((x,i)=>[x,i]),heroes=[...new Set(Q.map(([x])=>x.h).filter(Boolean))];
   if(qf&&qf!=='-'&&!heroes.includes(qf))qf='';
@@ -438,9 +438,9 @@ function renderJ(){
   $('#l-quest').innerHTML=act.map(([x,i])=>jItem('quest',x,i)).join('')||'<li class="muted">Aucune quête en cours</li>';
   $('#l-questd').innerHTML=done.map(([x,i])=>jItem('quest',x,i)).join('');$('#qDoneBox').hidden=!done.length;$('#qDoneBox summary').textContent=`Quêtes terminées (${done.length})`;
   for(const k of ['npc','clue'])$('#l-'+k).innerHTML=S.journal[k].map((x,i)=>[x,i]).reverse().map(([x,i])=>jItem(k,x,i)).join('')||'<li class="muted">Rien pour l\'instant</li>';
-  renderAch();renderChron();
+  renderChron();
   if(document.activeElement!==$('#jNotes'))$('#jNotes').value=S.journal.notes||'';
-  const A=S.ach||{},cnt={quest:S.journal.quest.filter(x=>!x.d).length,npc:S.journal.npc.length,clue:S.journal.clue.length,lore:S.lore.length,chron:(S.chron||[]).length,ach:`${ACH.filter(a=>A[a[0]]).length}/${ACH.length}`,notes:''};
+  const A=S.ach||{},cnt={quest:S.journal.quest.filter(x=>!x.d).length,npc:S.journal.npc.length,clue:S.journal.clue.length,lore:S.lore.length,chron:(S.chron||[]).length,notes:''};
   $('#jTabs').innerHTML=JT.map(([k,l])=>`<button role="tab" data-jt="${k}" aria-selected="${k===jt}">${l}${cnt[k]!==''&&cnt[k]!==0?` <small>${cnt[k]}</small>`:''}${jNew(k)?'<i class="ndot"></i>':''}</button>`).join('');
   {const tb=$('#jTabs'),sel=tb.querySelector('[aria-selected=true]');if(sel&&(sel.offsetLeft<tb.scrollLeft||sel.offsetLeft+sel.offsetWidth>tb.scrollLeft+tb.clientWidth))tb.scrollLeft=sel.offsetLeft-12}
   const q=$('#jQ').value.trim();

@@ -75,7 +75,7 @@ La première partie commence avec Bobafett, roublard humain, à l'auberge du Cra
 - **« Précédemment… »** : en reprenant une partie après une pause, le Maître du Jeu résume l'histoire.
 - **Ambiance sonore** générée dans le navigateur (taverne, forêt, pluie, donjon, ville, nuit, feu de camp, combat), choisie par le Maître du Jeu à chaque scène. Bouton « Ambiance » en haut, volume dans les réglages.
 - **Voix des personnages** : la lecture à voix haute donne une voix et un ton différents à chaque PNJ (répliques `**Nom** : « … »`).
-- **Moments épiques** : coup critique, échec critique et ennemi vaincu sont célébrés ; 19 succès de groupe à débloquer (onglet Journal).
+- **Moments épiques** : coup critique, échec critique et ennemi vaincu sont célébrés.
 - **Objets magiques SRD** : une quarantaine d'objets dont les effets s'appliquent (CA, sauvegardes, armes +1, +2, +3).
 - **Quêtes personnelles** : le Maître du Jeu donne à chaque héros une quête liée à son passé, marquée de son nom dans le journal.
 - **🌙 Fin de séance** : vote du héros de la soirée (inspiration), chronique de la soirée écrite par le Maître du Jeu (onglet Journal, à copier), XP de séance.
