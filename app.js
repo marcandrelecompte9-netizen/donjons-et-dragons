@@ -14,6 +14,7 @@ const MODELS={
   'claude-haiku-5-5':{n:'Claude Haiku 5.5 : très économique, récit plus simple',in:0.1,out:0.5,cr:0.01,fb:false}};
 const CONDS=['À terre','Agrippé','Assourdi','Aveuglé','Charmé','Effrayé','Empoisonné','Entravé','Épuisé','Étourdi','Inconscient','Invisible','Neutralisé','Paralysé','Pétrifié'];
 const SET_K='dnd-settings',IDX_K='dnd-campaigns';
+let feedAll=false;const FEED_N=8;
 let SET={model:'claude-opus-5-5',voice:false,sound:true,autoSend:false,big:false,amb:false,ambV:.6};
 const AMB_N={calme:'Silence',taverne:'Taverne',foret:'Forêt',pluie:'Pluie',donjon:'Donjon',ville:'Ville',nuit:'Nuit',feu:'Feu de camp',combat:'Combat'};
 let ambCtx=null,ambOut=null,ambNodes=[],ambTimers=[],ambCur='';
@@ -459,8 +460,9 @@ const getKey=()=>{if(ART)return 'forfait';try{return localStorage.getItem(KEY_K)
 function checkHtml(ck,id){return `<div class="check"><span>Jet demandé${ck.who?` à <b>${esc(ck.who)}</b>`:''} : <b>${esc(ck.label)}</b> (${esc(ck.dice||'1d20')}${sg(+ck.bonus||0)})${ck.dc?` · DD ${esc(ck.dc)}`:''}</span><button data-ck="1">🎲 Lancer ici</button><span class="tbl"><label class="muted" for="${id}">ou vos dés :</label><input id="${id}" type="number" inputmode="numeric" placeholder="${/contre la mort/i.test(ck.label)?'d20':'Total'}"><button data-ckv="1">Valider</button></span></div>`}
 function renderFeed(){
   const last=S.story.length-1;
-  $('#feed').innerHTML=S.story.map((m,i)=>{
-    if(m.h)return '';
+  const vis=S.story.map((m,i)=>m.h?-1:i).filter(i=>i>=0),cut=!feedAll&&vis.length>FEED_N?vis[vis.length-FEED_N]:0;
+  $('#feed').innerHTML=(cut?`<div class="more"><button data-more="1">📜 Voir le début de l'histoire (${vis.filter(i=>i<cut).length} messages)</button></div>`:'')+S.story.map((m,i)=>{
+    if(m.h||i<cut)return '';
     if(m.r==='me')return`<div class="me">${m.who&&S.party.length>1?`<b>${esc(m.who)} : </b>`:''}${esc(m.t)}</div>`;
     if(m.r==='roll')return`<div class="roll">🎲 ${esc(m.t)}</div>`;
     if(m.r==='note')return`<div class="roll note">${esc(m.t)}</div>`;
@@ -470,14 +472,14 @@ function renderFeed(){
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
   }).join('')+(!busy&&S.story.length&&S.story[last].r!=='gm'&&!S.pending.length?`<div class="choices cont"><button data-go="1" class="pri">Le Maître du Jeu continue ▶</button></div>`:'')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
-  if(recapOffer&&!busy){$('#feed').insertAdjacentHTML('afterbegin',`<div class="recap"><b>Bon retour, aventuriers !</b> Envie d'un rappel avant de reprendre ?<div class="choices"><button data-recap="1" class="pri">📜 Précédemment…</button><button data-recap="0">Non merci</button></div></div>`)}
+  if(recapOffer&&!busy){$('#feed').insertAdjacentHTML('beforeend',`<div class="recap"><b>Bon retour, aventuriers !</b> Envie d'un rappel avant de reprendre ?<div class="choices"><button data-recap="1" class="pri">📜 Précédemment…</button><button data-recap="0">Non merci</button></div></div>`)}
   $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();ambPlay(ambScene());
   renderCombat();renderShop();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gmBtn(b)});
 /* boutons du Maître du Jeu (jet demandé, choix), partagés par l'aventure et l'écran de combat */
-function gmBtn(b){if(b.dataset.recap){if(b.dataset.recap==='1'&&!busy){if(getKey())recapGo();else openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.')}else{recapOffer=false;renderFeed()}return true}if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(b.dataset.go){if(!busy)askGM();return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
+function gmBtn(b){if(b.dataset.more){const y=document.documentElement.scrollHeight-scrollY;feedAll=true;renderFeed();scrollTo(0,document.documentElement.scrollHeight-y);return true}if(b.dataset.recap){if(b.dataset.recap==='1'&&!busy){if(getKey())recapGo();else openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.')}else{recapOffer=false;renderFeed()}return true}if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(b.dataset.go){if(!busy)askGM();return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
   let tv=null;if(b.dataset.ckv){const inp=b.closest('.check').querySelector('input');tv=parseInt(inp.value,10);if(!Number.isFinite(tv)){inp.focus();return true}}
   if((b.dataset.ck||b.dataset.ckv)&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){if(tv!=null)tv=Math.max(1,Math.min(20,tv));delete m.ck;S.story.push({r:'roll',t:deathSave(c,tv)});save();renderSheet();askGM();return}}
   if(b.dataset.ckv){const ck=m.ck;S.story.push({r:'roll',t:`${ck.who?ck.who+' : ':''}${ck.label} : ${tv} (dés de la table, total annoncé par le joueur)`});delete m.ck;save();askGM();return}
@@ -1072,9 +1074,16 @@ async function askGM(){
     setTimeout(nextLevelUp,400);
   }else{$('#aiNote').textContent=(err||'Réponse illisible du Maître du Jeu.')+' Touchez « Relancer » pour réessayer.';showRetry(true)}
   if(o&&o.narration)updNote();
-  renderFeed();
-  const g=document.querySelectorAll('#feed .gm');if(g.length)g[g.length-1].scrollIntoView({block:'start',behavior:'smooth'});
+  feedAll=false;renderFeed();toLast(true);
 }
+/* aller au dernier message du Maître du Jeu, sans avoir à défiler */
+function toLast(smooth){if($('#adv').hidden)return;const g=document.querySelectorAll('#feed .gm');const el=g.length?g[g.length-1]:$('#sayF');
+  requestAnimationFrame(()=>{el.scrollIntoView({block:'start',behavior:smooth&&!calm()?'smooth':'auto'});endBtn()})}
+/* bouton « ⬇ Suite » quand la fin de l'histoire est cachée sous la zone d'action */
+function endBtn(){const b=$('#toEnd');if(!b)return;if($('#adv').hidden){b.hidden=true;return}
+  const f=$('#feed').getBoundingClientRect(),y=$('#sayF').getBoundingClientRect().top;b.hidden=!(f.bottom>y+60)}
+addEventListener('scroll',endBtn,{passive:true});addEventListener('resize',endBtn);
+$('#toEnd').onclick=()=>{const f=$('#feed').getBoundingClientRect(),y=$('#sayF').getBoundingClientRect().top;scrollBy({top:f.bottom-y+12,behavior:calm()?'auto':'smooth'})};
 function showRetry(on){let b=$('#retryB');if(!b){b=document.createElement('button');b.id='retryB';b.textContent='Relancer';b.onclick=()=>{showRetry(false);askGM()};$('#aiNote').after(b)}b.hidden=!on}
 
 /* réglages */
@@ -1281,7 +1290,7 @@ $('#pPrint').onclick=()=>window.print();
 addEventListener('resize',fitPaper);
 function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);
   for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper();
-  const hide=stickH();if(scrollY>hide)scrollTo(0,hide)}
+  const hide=stickH();if(t==='adv'){toLast();return}if(scrollY>hide)scrollTo(0,hide)}
 /* les onglets restent visibles en haut de l'écran : seul le titre et les héros défilent */
 function stickH(){const h=document.querySelector('header'),n=h&&h.querySelector('nav');if(!n)return 0;const hide=Math.max(0,h.offsetHeight-n.offsetHeight-3);
   h.style.top=-hide+'px';document.documentElement.style.setProperty('--navh',(n.offsetHeight+8)+'px');return hide}
@@ -1341,5 +1350,5 @@ async function dbInit(){if(!ART||!window.claude||!window.claude.use)return;
       await COL.doc('index').set({cur:IDX.cur,list:IDX.list,at:IDX.at,set:SET});setSync('Sauvegardé dans votre compte Claude')}
     else setSync('Prêt · sauvegarde dans votre compte Claude')
   }catch(e){setSync('Sauvegardé sur cet appareil')}}
-checkRecap();booted=true;dbInit();if(recapOffer)renderFeed();renderAmb();setTimeout(nextLevelUp,800);
+checkRecap();booted=true;dbInit();if(recapOffer)renderFeed();toLast();renderAmb();setTimeout(nextLevelUp,800);
 }
