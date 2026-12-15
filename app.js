@@ -415,14 +415,14 @@ function renderFeed(){
     if(i===last&&m.ck)h+=checkHtml(m.ck,'ckV');
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
-  }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
+  }).join('')+(!busy&&S.story.length&&S.story[last].r!=='gm'&&!S.pending.length?`<div class="choices cont"><button data-go="1" class="pri">Le Maître du Jeu continue ▶</button></div>`:'')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
   $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();
   renderCombat();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gmBtn(b)});
 /* boutons du Maître du Jeu (jet demandé, choix), partagés par l'aventure et l'écran de combat */
-function gmBtn(b){if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
+function gmBtn(b){if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(b.dataset.go){if(!busy)askGM();return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
   let tv=null;if(b.dataset.ckv){const inp=b.closest('.check').querySelector('input');tv=parseInt(inp.value,10);if(!Number.isFinite(tv)){inp.focus();return true}}
   if((b.dataset.ck||b.dataset.ckv)&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){if(tv!=null)tv=Math.max(1,Math.min(20,tv));delete m.ck;S.story.push({r:'roll',t:deathSave(c,tv)});save();renderSheet();askGM();return}}
   if(b.dataset.ckv){const ck=m.ck;S.story.push({r:'roll',t:`${ck.who?ck.who+' : ':''}${ck.label} : ${tv} (dés de la table, total annoncé par le joueur)`});delete m.ck;save();askGM();return}
@@ -499,7 +499,7 @@ RÈGLES DE MJ :
 - "heroes" : une entrée par héros touché ce tour, avec son nom exact, "hp" (variation des PV, négative pour des dégâts), "gold", "xp", objets gagnés ou perdus et "slots_used" (niveau de chaque emplacement de sort dépensé, ex. [1]). Ignore les héros que rien ne touche. L'XP d'un combat ou d'une étape se partage entre les héros présents.
 - "check" : remplis "who" avec le nom du héros qui doit lancer, et utilise SON bonus.
 - "next" : nom du héros qui doit agir maintenant (en combat, celui dont c'est le tour). Termine la narration en t'adressant à lui.
-- "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
+- "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Dès que tous les ennemis sont vaincus, en fuite ou se rendent, mets active false DANS LA MÊME RÉPONSE, raconte la fin du combat (butin, état des héros), accorde l'XP et propose la suite : ne laisse jamais la table sans réponse après un combat. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
 - "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
 - Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 1 paragraphe ; Moyen : 2 à 3 ; Long : 3 à 5), sujets à éviter.
 - En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
@@ -603,7 +603,8 @@ function turnOf(){const o=order();if(!o.length)return null;return o.find(x=>x.n=
 function upcoming(){const o=order().filter(x=>x.hero||x.hp>0);const t=turnOf();if(!t)return o.slice(0,2);const i=o.findIndex(x=>x.n===t.n);return [1,2].map(k=>o[(i+k)%o.length]).filter(x=>x&&x.n!==t.n)}
 function stepTurn(dir){const o=order().filter(x=>x.hero?!heroBy(x.n).dead:x.hp>0);if(!o.length)return;let i=o.findIndex(x=>x.n===S.combat.turn);
   if(i<0)i=dir>0?-1:0;let j=i+dir;if(j>=o.length){j=0;S.combat.round++}else if(j<0){j=o.length-1;S.combat.round=Math.max(1,S.combat.round-1)}
-  S.combat.turn=o[j].n;const h=heroBy(o[j].n);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed()}
+  S.combat.turn=o[j].n;const h=heroBy(o[j].n);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed();
+  if(dir>0&&!h&&!busy&&getKey()){S.story.push({r:'note',t:`Au tour de ${o[j].n} : le Maître du Jeu le fait agir.`});save();askGM()}}
 /* cases atteignables : vitesse en cases, terrain difficile ×2, obstacles et ennemis bloquent */
 function reach(name){const P=S.combat.pos||{},p=P[name];if(!p)return {};const h=heroBy(name);
   const sp=Math.floor((h?(+h.speed||9):9)/1.5)*(h&&h.conds.some(c=>/Entravé|Agrippé|Paralysé|Étourdi|Inconscient/.test(c))?0:1);
@@ -650,7 +651,7 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
         ${up.length?`<span class="muted small">Ensuite : ${up.map(x=>esc(x.n)).join(', puis ')}</span>`:''}</div>
       <div class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></div>
     </div>
-    ${gmCard()}${actPanel(t)}
+    ${S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:''}${gmCard()}${actPanel(t)}
     <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
     <div class="cbgrid">
       <div class="card tight"><h3>Ordre d'initiative</h3><p class="muted small">Touchez un combattant pour modifier ses PV, ses états ou son initiative.</p>
@@ -688,7 +689,7 @@ function actPanel(t){if(!t)return '';
     <div class="abtn"><button class="pri" data-act="atk">⚔️ Attaquer / lancer</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
     <form id="aF" class="row"><input id="aX" placeholder="Autre chose (ex. je renverse la table)" aria-label="Autre action" style="flex:1"><button>Envoyer</button></form>
     <p class="muted small" id="cbMsg">Le déplacement se fait sur le plateau. L'action part au Maître du Jeu, qui demande les jets.</p></div>`}
-function doAct(k){if(busy)return;const t=turnOf();if(!t)return;
+function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont vaincus.');return}const t=turnOf();if(!t)return;
   if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
   const h=heroBy(t.n);if(!h)return;const w=($('#aW')||{}).value||'',tg=($('#aT')||{}).value||'';const P=S.combat.pos||{};
   const ex=()=>{if(!tg)return '';const d=distM(P[h.name],P[tg]),c=coverBetween(P[h.name],P[tg]);return ` (${d!=null?`à ${String(d).replace('.',',')} m`:''}${c?`${d!=null?', ':''}${c==='total'?'pas de ligne de vue':'abri '+c}`:''})`.replace(' ()','')};
@@ -696,6 +697,10 @@ function doAct(k){if(busy)return;const t=turnOf();if(!t)return;
     dash:`${h.name} fonce (action Foncer : déplacement doublé).`,dis:`${h.name} se désengage (pas d'attaque d'opportunité ce tour).`,dodge:`${h.name} esquive (attaques contre lui avec désavantage jusqu'à son prochain tour).`,
     hide:`${h.name} tente de se cacher${coverBetween(P[h.name],P[tg])?' derrière un abri':''}.`,help:`${h.name} aide ${tg||'un allié'} (avantage à son prochain jet).`}[k];
   if(txt)send(txt)}
+/* fin de combat décidée à la table : le MJ conclut aussitôt (butin, XP, suite) */
+function endFight(why){if(busy)return;updateCombat(null);selC=null;pick=null;terrain=null;
+  S.story.push({r:'note',t:`${why} Le combat est terminé : raconte comment il se conclut (sort des ennemis, état des héros, butin éventuel), accorde l'XP, puis enchaîne sur la suite de l'aventure. Ne relance pas de combat sauf si un nouvel ennemi arrive.`});
+  save();renderFeed();go('adv');askGM()}
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
 $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefault();const v=$('#aX').value.trim(),t=turnOf();if(v&&t&&t.hero)send(nameLead(v)?v:`${t.n} : ${v}`);return}
@@ -722,7 +727,7 @@ $('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.id==='cbNext'){stepTurn(1);return}
   if(b.id==='cbPrev'){stepTurn(-1);return}
   if(b.id==='cbFull'){const s=$('#combat');if(document.fullscreenElement)document.exitFullscreen();else if(s.requestFullscreen)s.requestFullscreen().catch(()=>{});return}
-  if(b.id==='endCbt'){if(busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme. Le Maître du Jeu en sera informé.',()=>{updateCombat(null);selC=null;save();renderFeed()});return}
+  if(b.id==='endCbt'){if(busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme et le Maître du Jeu raconte la suite.',()=>{endFight('Les joueurs ont fermé le suivi du combat.')});return}
   if(b.dataset.csel){selC=selC===b.dataset.csel?null:b.dataset.csel;renderCombatPage();return}
   const x=order().find(o=>o.n===selC);if(!x)return;const h=x.hero?heroBy(x.n):null,en=h?null:S.combat.enemies.find(o=>o.name===x.n);const tgt=h||en;
   const amt=Math.max(0,+($('#cdAmt')||{}).value||0);
