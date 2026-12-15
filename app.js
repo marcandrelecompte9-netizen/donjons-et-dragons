@@ -948,7 +948,12 @@ $('#pZoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('#pPrint').onclick=()=>window.print();
 addEventListener('resize',fitPaper);
 function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);
-  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper()}
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper();
+  const hide=stickH();if(scrollY>hide)scrollTo(0,hide)}
+/* les onglets restent visibles en haut de l'écran : seul le titre et les héros défilent */
+function stickH(){const h=document.querySelector('header'),n=h&&h.querySelector('nav');if(!n)return 0;const hide=Math.max(0,h.offsetHeight-n.offsetHeight-3);
+  h.style.top=-hide+'px';document.documentElement.style.setProperty('--navh',(n.offsetHeight+8)+'px');return hide}
+addEventListener('resize',stickH);addEventListener('load',stickH);new ResizeObserver(stickH).observe(document.querySelector('header'));
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
 document.body.classList.toggle('big',!!SET.big);

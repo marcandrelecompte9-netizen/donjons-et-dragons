@@ -421,3 +421,7 @@ body:not(.art) .artOnly,body.art .apiOnly{display:none!important}
 @media (max-width:560px){.acts .arow{grid-template-columns:1fr}}
 .cbrow{box-sizing:border-box;min-width:0}.cbl{padding:0}.cbl li{min-width:0}
 .cbrow .hpbar{width:100%}.cbl li{overflow:hidden}
+/* onglets collants */
+header{position:sticky;top:0;z-index:20}
+html{scroll-padding-top:var(--navh,60px)}
+@media print{header{position:static}}
