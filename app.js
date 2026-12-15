@@ -479,7 +479,7 @@ function sheetText(c){
 Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).join(', ')}.
 Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a,c))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
 Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))})`).join(', ')}.
-Inventaire : ${c.items.join(' ; ')}.
+Inventaire (ce que le héros possède réellement) : ${c.items.map(t=>{const n=(c.inotes||{})[ikey(t)];return n?`${t} [${n.replace(/\n/g,' ')}]`:t}).join(' ; ')||'vide'}. Pièces : ${c.gold} po${c.pa?`, ${c.pa} pa`:''}${c.pc?`, ${c.pc} pc`:''}.
 Vitesse ${c.speed||9} m${c.hpTmp?`, ${c.hpTmp} PV temporaires`:''}${c.align?`, alignement ${c.align}`:''}${c.insp?', a l\'inspiration':''}.${[['Traits',c.pTraits],['Idéaux',c.pIdeals],['Liens',c.pBonds],['Défauts',c.pFlaws]].filter(x=>x[1]).map(x=>` ${x[0]} : ${String(x[1]).replace(/\n/g,' ')}.`).join('')}
 Jets de sauvegarde : ${AB.map(([k,,a])=>`${a} ${sg(svB(c,k))}`).join(', ')}.
 Aptitudes de classe : ${(FEATS[c.cls]||[]).filter(f=>f[0]<=c.lvl).map(f=>f[1]).join(', ')||'voir capacités'}.${(()=>{const st=spellStats(c);return st?`
@@ -529,6 +529,7 @@ RÈGLES DE MJ :
 - DÉS DE LA TABLE : les joueurs ont souvent leurs fiches papier et leurs vrais dés. Un jet marqué « dés de la table » donne le total annoncé par le joueur : accepte-le tel quel.
 - PROJECTEUR : veille à ce que chaque joueur ait sa part. Si des héros sont signalés « en retrait », offre-leur une occasion d'agir (un PNJ qui s'adresse à eux, un détail que seul leur héros remarque, une question directe).
 - Hors combat, termine souvent en demandant à tout le groupe ce qu'il fait, et pas toujours au même héros.
+- OBJETS ET RESSOURCES : avant de résoudre une action, vérifie dans la fiche du héros qu'il a bien ce qu'il utilise (inventaire, armes, sorts, emplacements de sorts, pièces). S'il veut se servir d'un objet qu'il n'a pas (potion, corde, torche, outils de voleur, flèches…), dis-le-lui en une phrase et laisse-le choisir autre chose ou improviser avec ce qui l'entoure ; un objet banal présent dans la scène peut servir. Les descriptions entre crochets dans l'inventaire font foi (effets, charges). Un objet consommé ou perdu (potion bue, torche brûlée, flèches tirées, corde abandonnée, charge dépensée) est retiré avec "items_remove" ; une dépense d'argent passe par "gold" négatif.
 - RÈGLES 5e : applique les règles officielles (SRD 5.1). Un héros ne lance que les sorts de sa fiche, en dépensant un emplacement du bon niveau (sauf sorts mineurs) ; respecte la concentration, les DD de sorts et les sauvegardes de la fiche, et les aptitudes de classe de son niveau (Rage, Attaque sournoise, Châtiment divin, Second souffle, Forme sauvage…). Pour un sort qui force une sauvegarde, demande le jet de sauvegarde de l'ennemi toi-même ; pour une attaque de sort, demande au héros son jet d'attaque avec son bonus d'attaque de sort.
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
   user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
