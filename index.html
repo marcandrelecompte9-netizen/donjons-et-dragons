@@ -17,6 +17,7 @@
 <header>
   <div class="hd">
     <div><h1>La Malédiction de Brumecreuse</h1><div class="sub">Table de Donjons & Dragons · <span id="sync">Chargement…</span></div></div>
+    <button id="setTop" class="hbtn">Réglages</button>
   </div>
   <div class="party" id="party" aria-label="Héros du groupe"></div>
   <nav role="tablist">
@@ -31,6 +32,7 @@
 <section id="adv">
   <div id="feed" aria-live="polite"></div>
   <div id="cbt" class="card" hidden></div>
+  <div id="death" class="card" hidden></div>
   <form class="say" id="sayF">
     <textarea id="sayT" rows="2" placeholder="Que fait votre personnage ?"></textarea>
     <button class="pri" id="sayB">Agir</button>
@@ -65,6 +67,7 @@
       <div class="row" style="margin-top:12px"><span class="lab">Dés de vie restants : <b id="hdLeft"></b></span></div>
       <div class="row" style="margin-top:8px"><button id="srB">Repos court</button><button id="lrB">Repos long</button></div>
       <p id="restMsg" class="muted" aria-live="polite"></p>
+      <div id="dsBox"></div>
       <h3 style="margin-top:16px">Armes</h3>
       <div id="wps"></div>
       <div class="row" style="margin-top:8px"><input id="wN" placeholder="Arme" style="flex:2"><input id="wD" placeholder="1d6" style="flex:1"><select id="wA" style="flex:1"><option value="dex">DEX</option><option value="for">FOR</option><option value="int">INT</option><option value="sag">SAG</option><option value="cha">CHA</option></select><button id="wAdd">Ajouter</button></div>
@@ -84,6 +87,11 @@
       <div class="row" style="margin-bottom:10px"><span class="lab">Pièces d'or</span><input id="cGold" type="number" min="0" data-c="gold" style="width:110px"></div>
       <ul class="list" id="items"></ul>
       <form class="row" id="itF"><input id="itI" placeholder="Nouvel objet" style="flex:1"><button>Ajouter</button></form>
+    </div>
+    <div class="card">
+      <h2>États</h2>
+      <div id="conds" class="chips"></div>
+      <div class="row" style="margin-top:10px"><select id="cSel" style="flex:1" aria-label="État à ajouter"></select><button id="cAdd">Ajouter</button></div>
     </div>
     <div class="card" id="slotsCard" hidden>
       <h2>Emplacements de sorts</h2>
@@ -138,8 +146,15 @@
   <p class="muted">Le Maître du Jeu utilise l'API Claude avec votre propre clé. Créez-la sur console.anthropic.com (Settings, API Keys). Elle reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.</p>
   <label class="lab" for="keyI">Clé API Claude</label>
   <input id="keyI" type="password" autocomplete="off" placeholder="sk-ant-…">
-  <h3 style="margin-top:16px">Sauvegarde</h3>
-  <p class="muted">La partie est enregistrée dans ce navigateur. Exportez-la pour la garder ou la continuer sur un autre appareil.</p>
+  <h3 style="margin-top:16px">Maître du Jeu</h3>
+  <label class="lab" for="mSel">Modèle Claude</label>
+  <select id="mSel"></select>
+  <label class="tog"><input type="checkbox" id="vChk"> Lire le récit à voix haute</label>
+  <label class="tog"><input type="checkbox" id="sChk"> Bruit des dés</label>
+  <p id="useT" class="muted"></p>
+  <h3 style="margin-top:16px">Mes parties</h3>
+  <ul class="list camps" id="camps"></ul>
+  <p class="muted">Les parties sont enregistrées dans ce navigateur. Exportez-en une pour la garder ou la continuer sur un autre appareil.</p>
   <div class="row"><button id="expB">Exporter la partie</button><label class="lab" for="impI" style="flex:1">Importer :<input id="impI" type="file" accept="application/json,.json"></label></div>
   <p id="setMsg" class="muted"></p>
   <div class="row" style="justify-content:flex-end"><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
@@ -150,9 +165,16 @@
   <label class="lab" for="nN">Nom</label><input id="nN" maxlength="40" placeholder="Nom du héros">
   <div class="f2" style="margin-top:8px"><div><label class="lab" for="nR">Race</label><select id="nR"></select></div><div><label class="lab" for="nC">Classe</label><select id="nC"></select></div></div>
   <label class="lab" for="nB" style="display:block;margin-top:8px">Passé (facultatif)</label><input id="nB" maxlength="120" placeholder="ex. ancien soldat qui fuit une dette">
+  <div id="scnBox" style="margin-top:8px">
+    <label class="lab" for="nS">Aventure</label>
+    <select id="nS"><option value="brume">La Malédiction de Brumecreuse (avec carte)</option><option value="libre">Aventure libre : vous décrivez le monde</option></select>
+    <div id="pitchBox" hidden><label class="lab" for="nPitch" style="display:block;margin-top:8px">Votre aventure</label>
+    <textarea id="nPitch" rows="4" maxlength="1500" placeholder="ex. Une cité pirate sur des îles volantes. Le groupe se réveille sur un navire volé, sans souvenir de la nuit passée. Ton : aventure et humour."></textarea></div>
+  </div>
   <p id="nP" class="muted"></p>
   <div class="row" style="justify-content:flex-end"><button id="nNo">Annuler</button><button class="pri" id="nOk">Commencer l'aventure</button></div>
 </dialog>
+<div id="dieFx" hidden role="status" aria-live="polite"><div class="die"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,3 94,27 94,73 50,97 6,73 6,27"/><polygon class="in" points="50,22 78,68 22,68"/><path class="in" d="M50 3 50 22M94 27 78 68M94 73 78 68M50 97 78 68M50 97 22 68M6 73 22 68M6 27 22 68M6 27 50 22M94 27 50 22"/></svg><span id="dieN"></span></div><p id="dieL"></p></div>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Annuler</button><button class="pri" id="dlgYes">Confirmer</button></div></dialog>
 
 <script type="module" src="app.js"></script>

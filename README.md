@@ -12,6 +12,12 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Mode combat** : quand un combat commence, l'application tire l'initiative des héros et affiche l'ordre du tour avec les PV et la CA de chaque héros et ennemi. Le Maître du Jeu joue les ennemis à leur tour.
 - **Emplacements de sorts** : cases à cocher pour Magicien, Clerc, Barde et Rôdeur, selon le niveau. Le Maître du Jeu les coche quand un sort est lancé, et le repos long les rend.
 - **Carte** : carte de Brumecreuse et de ses environs. Le marqueur suit le groupe, les lieux visités s'allument, et un lieu caché apparaît quand on le découvre. Touchez un lieu puis « S'y rendre » pour y aller.
+- **Jets contre la mort et états** : un héros à 0 PV fait ses jets contre la mort (3 réussites : stable, 3 échecs : mort, 20 naturel : il se relève). Les états 5e (empoisonné, à terre, effrayé…) sont suivis par héros et ajoutés par le Maître du Jeu.
+- **Dés animés** : un d20 roule à l'écran avec un bruit de dés, en or pour un 20 naturel et en rouge pour un 1.
+- **Narration à voix haute** : le récit peut être lu automatiquement, ou à la demande avec « Écouter ».
+- **Plusieurs parties** : chaque nouvelle partie est gardée à part. Réglages, Mes parties, pour reprendre ou supprimer une partie.
+- **Aventure libre** : à la création, décrivez le monde, le ton et le point de départ ; le Maître du Jeu invente l'intrigue et écrit la scène d'ouverture.
+- **Choix du modèle et coût** : Claude Opus 5.5 (par défaut), Sonnet 5.5 ou Haiku 5.5, avec une estimation du coût de chaque tour et de la partie. Le prompt système est mis en cache pour réduire le coût.
 - **Expérience et niveaux** : barre d'XP, montée de niveau automatique (PV, bonus de maîtrise), repos court (dé de vie) et repos long.
 - **Dés** : d4 à d100, nombre de dés, bonus, avantage ou désavantage, formule libre (`2d6+1d4+3`), historique.
 - **Journal** : quêtes, PNJ, indices et notes. Le Maître du Jeu le complète au fil de la partie.
@@ -40,4 +46,4 @@ La clé est gardée dans le `localStorage` du navigateur et n'est envoyée qu'à
 
 - HTML, CSS et JavaScript, sans étape de build. `sw.js` garde le site en cache pour le hors ligne.
 - SDK officiel `@anthropic-ai/sdk` (1.21.0) chargé depuis esm.sh, avec `dangerouslyAllowBrowser: true`.
-- Modèle `claude-opus-5-5`, effort `medium`, réponse en streaming, sortie JSON structurée (`output_config.format`) et repli automatique côté serveur si une scène est refusée (`fallbacks: "default"`).
+- Modèle `claude-opus-5-5` par défaut (Sonnet 5.5 et Haiku 5.5 au choix), effort `medium`, prompt système en cache (`cache_control`), réponse en streaming, sortie JSON structurée (`output_config.format`) et repli automatique côté serveur si une scène est refusée (`fallbacks: "default"`, sauf pour Haiku).
