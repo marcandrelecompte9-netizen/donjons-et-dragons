@@ -1,4 +1,4 @@
-import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo} from './rules.js';
+import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
@@ -96,6 +96,7 @@ function migrate(){
   if(!S.gm)S.gm={tone:'Épique et sombre',diff:'Normale',len:'Moyen',avoid:'',extra:''};
   if(!S.combat.pos)S.combat.pos={};
   if(!S.pending)S.pending=[];
+  if(!S.shop)S.shop={open:false,name:'',desc:'',items:[]};
   for(const c of S.party)migrateChar(c);
 }
 function migrateChar(c){if(c.speed==null)c.speed=(RACES[c.race]||{v:9}).v||9;if(!c.slotsUsed)c.slotsUsed=[];if(!c.spells)c.spells=((CLASSES[c.cls]||{}).sp||[]).slice();if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
@@ -433,7 +434,7 @@ function renderFeed(){
     return h+'</div>';
   }).join('')+(!busy&&S.story.length&&S.story[last].r!=='gm'&&!S.pending.length?`<div class="choices cont"><button data-go="1" class="pri">Le Maître du Jeu continue ▶</button></div>`:'')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
   $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();
-  renderCombat();
+  renderCombat();renderShop();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gmBtn(b)});
@@ -530,6 +531,7 @@ RÈGLES DE MJ :
 - PROJECTEUR : veille à ce que chaque joueur ait sa part. Si des héros sont signalés « en retrait », offre-leur une occasion d'agir (un PNJ qui s'adresse à eux, un détail que seul leur héros remarque, une question directe).
 - Hors combat, termine souvent en demandant à tout le groupe ce qu'il fait, et pas toujours au même héros.
 - OBJETS ET RESSOURCES : avant de résoudre une action, vérifie dans la fiche du héros qu'il a bien ce qu'il utilise (inventaire, armes, sorts, emplacements de sorts, pièces). S'il veut se servir d'un objet qu'il n'a pas (potion, corde, torche, outils de voleur, flèches…), dis-le-lui en une phrase et laisse-le choisir autre chose ou improviser avec ce qui l'entoure ; un objet banal présent dans la scène peut servir. Les descriptions entre crochets dans l'inventaire font foi (effets, charges). Un objet consommé ou perdu (potion bue, torche brûlée, flèches tirées, corde abandonnée, charge dépensée) est retiré avec "items_remove" ; une dépense d'argent passe par "gold" négatif.
+- MARCHAND : quand les héros entrent chez un marchand, rencontrent un colporteur ou veulent acheter quelque chose, ouvre la boutique dans "shop" : open true, "name" (ex. « Forge de Brann »), "desc" (une phrase : le marchand et son humeur) et "items" : 6 à 15 articles cohérents avec le lieu et le marchand, prix en po selon les règles 5e (0.1 = 1 pa, 0.01 = 1 pc), "qty" (-1 si stock illimité) et "desc" (effet en jeu en une phrase). Ensuite, renvoie "items" vide tant que le stock ne change pas, ou la liste COMPLÈTE si tu changes le stock ou les prix (marchandage réussi, réassort). Les joueurs achètent et vendent eux-mêmes dans l'onglet Marchand : l'application gère l'argent et l'inventaire et te le signale ; ne refais pas ces transactions dans "heroes". Quand les héros quittent la boutique, mets open false. Hors boutique : open false, name "", desc "", items [].
 - RÈGLES 5e : applique les règles officielles (SRD 5.1). Un héros ne lance que les sorts de sa fiche, en dépensant un emplacement du bon niveau (sauf sorts mineurs) ; respecte la concentration, les DD de sorts et les sauvegardes de la fiche, et les aptitudes de classe de son niveau (Rage, Attaque sournoise, Châtiment divin, Second souffle, Forme sauvage…). Pour un sort qui force une sauvegarde, demande le jet de sauvegarde de l'ennemi toi-même ; pour une attaque de sort, demande au héros son jet d'attaque avec son bonus d'attaque de sort.
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
   user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
@@ -538,6 +540,7 @@ ${S.party.map(h=>'— '+sheetText(h)).join('\n\n')}
 ${isBrume()?`LIEUX (id : nom) : ${PLACES.map(p=>p.id+' : '+p.n).join(' ; ')}. Lieu actuel : ${S.map.at}.`:'LIEUX : aventure libre, pas de carte.'}
 
 ${combatText()}
+${shopText()}
 
 MÉMOIRE DE CAMPAGNE (tenue par toi) :
 ${S.memory||'(début de la partie)'}
@@ -720,6 +723,52 @@ function doAct(k){if(busy)return;if(k==='win'){endFight('Tous les ennemis sont v
 function endFight(why){if(busy)return;updateCombat(null);selC=null;pick=null;terrain=null;
   S.story.push({r:'note',h:1,t:`${why} Le combat est terminé : conclus-le brièvement (sort des ennemis, butin éventuel), accorde l'XP et enchaîne sur la suite. Ne relance pas de combat sauf si un nouvel ennemi arrive.`});
   save();renderFeed();go('adv');askGM()}
+/* ---------- marchand ---------- */
+const coinsPc=c=>Math.round((+c.pp||0)*1000+(+c.gold||0)*100+(+c.pe||0)*50+(+c.pa||0)*10+(+c.pc||0));
+const fmtPrice=v=>{const pc=Math.round(v*100);if(!pc)return '0 po';if(pc>=100&&pc%100===0)return (pc/100).toLocaleString('fr-FR')+' po';if(pc>=100)return (pc/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' po';if(pc%10===0)return pc/10+' pa';return pc+' pc'};
+function setCoins(c,rem){const pp=Math.min(+c.pp||0,Math.floor(rem/1000));rem-=pp*1000;const pe=Math.min(+c.pe||0,Math.floor(rem/50));rem-=pe*50;
+  c.pp=pp;c.pe=pe;c.gold=Math.floor(rem/100);rem%=100;c.pa=Math.floor(rem/10);c.pc=rem%10}
+function updateShop(sh){if(!sh)return;const was=S.shop.open;
+  if(!sh.open){if(was){S.shop={open:false,name:'',desc:'',items:[]};S.story.push({r:'note',t:'Les héros quittent la boutique.'})}return}
+  const items=[].concat(sh.items||[]).filter(i=>i&&i.name).slice(0,30).map(i=>({name:String(i.name),price:Math.max(0,Math.round((+i.price||0)*100)/100)||itemPrice(i.name)||1,qty:Math.round(+i.qty||0)===0?0:Math.round(+i.qty)<0?-1:Math.round(+i.qty),desc:String(i.desc||'')}));
+  S.shop.open=true;if(sh.name)S.shop.name=String(sh.name);if(sh.desc)S.shop.desc=String(sh.desc);
+  if(items.length)S.shop.items=items;else if(!was&&!S.shop.items.length)S.shop.items=baseStock();}
+const priceOf=t=>{const it=S.shop.items.find(i=>norm(i.name)===norm(t));return it?it.price:itemPrice(t)};
+function baseStock(){return SHOP_BASE.map(n=>({name:n,price:itemPrice(n)||1,qty:-1,desc:(itemInfo(n)||{}).x||''}))}
+function shopText(){if(!S.shop.open)return 'MARCHAND : aucune boutique ouverte.';
+  return `BOUTIQUE OUVERTE : ${S.shop.name}. Stock : ${S.shop.items.map(i=>`${i.name} ${fmtPrice(i.price)}${i.qty>=0?` (×${i.qty})`:''}`).join(' ; ')}.`}
+let shopWho=null;
+function renderShop(){const nb=document.querySelector('nav button[data-t=shop]');if(nb)nb.classList.toggle('alert-shop',!!S.shop.open);const box=$('#shopBody');if(!box)return;
+  if(!S.shop.open){box.innerHTML=`<div class="card"><h2>Aucune boutique ouverte</h2><p>Quand les héros entrent chez un marchand, le Maître du Jeu ouvre sa boutique ici, avec ses articles et ses prix. Le joueur choisit son héros et achète : l'argent et l'inventaire se mettent à jour tout seuls.</p><button class="pri" id="shOpen">Ouvrir une boutique</button></div>`;return}
+  const live=S.party.filter(h=>!h.dead);let c=heroBy(shopWho)||C();if(c.dead)c=live[0]||c;shopWho=c.name;const purse=coinsPc(c);
+  const sellable=c.items.map((t,i)=>{const p=priceOf(t);return {t,i,p:p!=null?Math.max(0.01,Math.round(p*50)/100):null}});
+  box.innerHTML=`<div class="card shophd"><div><h2>${esc(S.shop.name||'Marchand')}</h2>${S.shop.desc?`<p class="muted">${esc(S.shop.desc)}</p>`:''}</div>
+    <div class="shwho"><span class="lab">Qui achète ?</span><div class="chips">${live.map(h=>`<button data-shw="${esc(h.name)}" aria-pressed="${h===c}">${esc(h.name)}</button>`).join('')}</div>
+    <p class="purse">Bourse de ${esc(c.name)} : <b>${(+c.gold||0)} po</b>${c.pa?` · ${c.pa} pa`:''}${c.pc?` · ${c.pc} pc`:''}${c.pe?` · ${c.pe} pe`:''}${c.pp?` · ${c.pp} pp`:''} <span class="muted small">(${fmtPrice(purse/100)} en tout)</span></p></div></div>
+  <div class="card tight"><h3>À vendre</h3><ul class="shl">${S.shop.items.map((it,i)=>{const cost=Math.round(it.price*100),out=it.qty===0,poor=cost>purse;
+    return `<li class="${out?'out':''}"><div class="shn"><b>${esc(it.name)}</b>${it.desc?`<span class="muted small">${esc(it.desc)}</span>`:''}</div><span class="shp">${fmtPrice(it.price)}${it.qty>0?`<small>${it.qty} en stock</small>`:''}</span>
+    <span class="shb"><button class="pri" data-buy="${i}"${out||poor?' disabled':''}>${out?'Épuisé':poor?'Trop cher':'Acheter'}</button><button data-hag="${i}" aria-label="Marchander ${esc(it.name)}">Marchander</button></span></li>`}).join('')||'<li class="muted">Le marchand n\'a plus rien à vendre.</li>'}</ul></div>
+  <div class="card tight"><h3>Vendre un objet de ${esc(c.name)}</h3><p class="muted small">Le marchand rachète à moitié prix ce qu'il connaît ; pour le reste, proposez-le au Maître du Jeu.</p>
+    <ul class="shl">${sellable.map(x=>`<li><div class="shn"><b>${esc(x.t)}</b></div><span class="shp">${x.p!=null?fmtPrice(x.p):'?'}</span><span class="shb">${x.p!=null?`<button data-sell="${x.i}">Vendre</button>`:''}<button data-offer="${x.i}">Proposer</button></span></li>`).join('')||'<li class="muted">Inventaire vide.</li>'}</ul></div>
+  <form class="card tight" id="shF"><h3>Ajouter un article</h3><div class="foeg"><input id="shN" placeholder="Nom (ex. Potion de soins)" required aria-label="Nom de l'article"><input id="shP" type="number" min="0" step="0.01" placeholder="Prix (po)" aria-label="Prix en pièces d'or"><button>Ajouter</button></div><p class="muted small">Prix vide : prix des règles 5e s'il est connu.</p></form>
+  <div class="row"><button id="shClose">Quitter la boutique</button></div>`}
+$('#shop').addEventListener('submit',e=>{if(e.target.id!=='shF')return;e.preventDefault();const n=$('#shN').value.trim();if(!n)return;const v=$('#shP').value===''?(itemPrice(n)??1):Math.max(0,+$('#shP').value);
+  S.shop.items.push({name:n,price:v,qty:-1,desc:(itemInfo(n)||{}).x||''});save();renderShop()});
+function shopNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed();renderShop()}
+$('#shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='shOpen'){S.shop={open:true,name:'Marchand',desc:'',items:baseStock()};save();renderShop();return}
+  if(b.dataset.shw){shopWho=b.dataset.shw;const h=heroBy(shopWho);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderShop();return}
+  const c=heroBy(shopWho)||C();
+  if(b.dataset.buy){const it=S.shop.items[+b.dataset.buy];if(!it||it.qty===0)return;const cost=Math.round(it.price*100),p=coinsPc(c);if(cost>p)return;
+    setCoins(c,p-cost);c.items.push(it.name);{const inf=itemInfo(it.name),d=inf&&/^Arme/.test(inf.x)&&inf.x.match(/(\d+d\d+)/);
+      if(d&&!c.weapons.some(w=>norm(w.n)===norm(it.name))){const fin=/finesse/i.test(inf.x),dist=/à distance/.test(inf.x);c.weapons.push({n:it.name,a:dist||(fin&&mod(c.ab.dex)>mod(c.ab.for))?'dex':'for',d:d[1]})}}if(it.desc&&!itemInfo(it.name)){c.inotes=c.inotes||{};c.inotes[ikey(it.name)]=it.desc}if(it.qty>0)it.qty--;
+    shopNote(`${c.name} achète ${it.name} pour ${fmtPrice(it.price)}.`);return}
+  if(b.dataset.sell){const i=+b.dataset.sell,t=c.items[i],pr=priceOf(t);if(t==null||pr==null)return;const v=Math.max(1,Math.round(pr*50));
+    ask(`Vendre « ${t} » ?`,`Le marchand en donne ${fmtPrice(v/100)}.`,()=>{c.items.splice(i,1);if(!c.items.some(x=>norm(x)===norm(t)))c.weapons=c.weapons.filter(w=>norm(w.n)!==norm(t));setCoins(c,coinsPc(c)+v);shopNote(`${c.name} vend ${t} pour ${fmtPrice(v/100)}.`)});return}
+  if(b.dataset.offer){const t=c.items[+b.dataset.offer];if(t!=null){go('adv');send(`${c.name} propose de vendre ${t} au marchand. Combien m'en offres-tu ?`)}return}
+  if(b.dataset.hag){const it=S.shop.items[+b.dataset.hag];if(it){go('adv');send(`${c.name} marchande le prix de ${it.name} (${fmtPrice(it.price)}).`)}return}
+  if(b.id==='shClose'){ask('Quitter la boutique ?','La page Marchand se ferme ; le Maître du Jeu en sera informé.',()=>{S.shop={open:false,name:'',desc:'',items:[]};shopNote('Les héros quittent la boutique.')});return}
+});
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
 $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefault();const v=$('#aX').value.trim(),t=turnOf();if(v&&t&&t.hero)send(nameLead(v)?v:`${t.n} : ${v}`);return}
@@ -794,7 +843,7 @@ $('#map').addEventListener('click',e=>{const g=e.target.closest('[data-pl]');if(
 $('#map').addEventListener('keydown',e=>{const g=e.target.closest('[data-pl]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showPlace(g.dataset.pl)}});
 $('#goPl').onclick=()=>{const p=PLACES.find(x=>x.id===$('#goPl').dataset.pl);if(!p)return;$('#sayT').value=`Je me rends à : ${p.n}.`;go('adv');$('#sayT').focus()};
 
-const str={type:'string'},int={type:'integer'};
+const str={type:'string'},int={type:'integer'},num={type:'number'};
 const obj=(props)=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false});
 const SCHEMA=obj({
   narration:str,
@@ -808,6 +857,7 @@ const SCHEMA=obj({
   npcs:{type:'array',items:obj({name:str,note:str})},
   clues:{type:'array',items:str},
   quests:{type:'array',items:obj({title:str,done:{type:'boolean'}})},
+  shop:obj({open:{type:'boolean'},name:str,desc:str,items:{type:'array',items:obj({name:str,price:num,qty:int,desc:str})}}),
   choices:{type:'array',items:str}
 });
 function errText(e){
@@ -889,7 +939,7 @@ async function askGM(){
     const ck=c&&c.needed&&c.label?{who:heroBy(c.who)?heroBy(c.who).name:'',label:String(c.label),dice:rollF(c.dice||'1d20')?String(c.dice||'1d20'):'1d20',bonus:Math.round(+c.bonus||0),dc:c.dc>0?Math.round(+c.dc):null}:null;
     const fx=applyFx(o);
     if(o.location&&o.location!=='autre'&&placeN(o.location)){if(o.location!==S.map.at&&!S.map.seen.includes(o.location))fx.push({t:'Nouveau lieu : '+placeN(o.location)});S.map.at=o.location;if(!S.map.seen.includes(o.location))S.map.seen.push(o.location)}
-    updateCombat(o.combat);
+    updateCombat(o.combat);updateShop(o.shop);
     S.story.push({r:'gm',t:String(o.narration),fx,ck,ch:ck?[]:[].concat(o.choices||[]).filter(x=>typeof x==='string').slice(0,4)});
     if(S.combat.active){const t=order().find(x=>norm(x.n)===norm(o.next))||order().find(x=>ck&&ck.who&&x.n===ck.who);if(t)S.combat.turn=t.n}
     const nx=ck&&ck.who?heroBy(ck.who):heroBy(o.next);if(nx)S.cur=S.party.indexOf(nx);
@@ -976,7 +1026,7 @@ addEventListener('resize',stickH);addEventListener('load',stickH);new ResizeObse
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
 document.body.classList.toggle('big',!!SET.big);
-function renderAll(){renderRules();renderSheet();renderJ();renderHist();renderFeed();renderMap()}
+function renderAll(){renderShop();renderRules();renderSheet();renderJ();renderHist();renderFeed();renderMap()}
 renderAll();
 
 updNote();save();

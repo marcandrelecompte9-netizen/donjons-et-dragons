@@ -552,22 +552,22 @@ export const ITEMS=[
  // équipement courant
  ['torche','Torche','Brûle 1 heure : lumière vive sur 6 m, puis faible sur 6 m de plus. En arme improvisée : 1 dégât de feu. 1 pc.'],
  ['corde','Corde','15 m de corde de chanvre (2 PV, se rompt sur un test de Force DD 17). Pour grimper, attacher, descendre dans un puits. 1 po.'],
- ['lanterne','Lanterne','Lumière vive sur 9 m et faible sur 9 m de plus, pendant 6 heures par flasque d\'huile.'],
+ ['lanterne','Lanterne','Lumière vive sur 9 m et faible sur 9 m de plus, pendant 6 heures par flasque d\'huile. 5 po.'],
  ['huile','Flasque d\'huile','Peut être lancée (portée 6 m) : la cible est couverte d\'huile, et si elle prend feu, elle subit 5 dégâts de feu. Répandue au sol sur 1,5 m, elle brûle 2 rounds. 1 pa.'],
  ['potion de soins? superieure','Potion de soins supérieure','Rend 4d4 + 4 PV quand on la boit. Boire ou faire boire une potion prend une action.'],
  ['potion de soin','Potion de soins','Liquide rouge et scintillant. Rend 2d4 + 2 PV quand on la boit. Boire ou faire boire une potion prend une action. 50 po.'],
  ['potion','Potion','Une potion magique : ses effets se révèlent quand on la boit, ou avec le sort Identification.'],
  ['antidote','Antidote','Avantage aux jets de sauvegarde contre le poison pendant 1 heure. 50 po.'],
- ['trousse de soins|kit de soins|soins','Trousse de soins','10 utilisations. Une action pour stabiliser une créature à 0 PV sans test de Médecine.'],
+ ['trousse de soins|kit de soins|soins','Trousse de soins','10 utilisations. Une action pour stabiliser une créature à 0 PV sans test de Médecine. 5 po.'],
  ['eau benite','Eau bénite','Lancée sur une créature (portée 6 m) : un fiélon ou un mort-vivant subit 2d6 dégâts radiants. 25 po.'],
- ['ration','Rations','Nourriture sèche pour une journée : viande séchée, fruits secs, biscuits.'],
- ['outre','Outre d\'eau','Contient 2 litres d\'eau.'],
- ['sac de couchage','Sac de couchage','Pour dormir au chaud pendant les repos longs en extérieur.'],
- ['pied.de.biche','Pied-de-biche','Avantage aux tests de Force quand le levier aide (forcer une porte, une caisse).'],
+ ['ration','Rations','Nourriture sèche pour une journée : viande séchée, fruits secs, biscuits. 5 pa.'],
+ ['outre','Outre d\'eau','Contient 2 litres d\'eau. 2 pa.'],
+ ['sac de couchage','Sac de couchage','Pour dormir au chaud pendant les repos longs en extérieur. 1 po.'],
+ ['pied.de.biche','Pied-de-biche','Avantage aux tests de Force quand le levier aide (forcer une porte, une caisse). 2 po.'],
  ['grappin','Grappin','Avec une corde, permet d\'escalader un mur ou de franchir un gouffre.'],
  ['menottes|chaines','Menottes','Entravent une créature de taille Petite ou Moyenne. S\'en libérer : test de Dextérité DD 20 ; les briser : Force DD 20.'],
  ['cape|robe|manteau|vetement','Vêtement','Vêtement ordinaire, sans effet en jeu sauf mention contraire du Maître du Jeu.'],
- ['carquois|fleche','Carquois et flèches','Munitions pour arc. Après un combat, on récupère la moitié des flèches tirées en une minute de recherche.'],
+ ['carquois|fleche','Carquois et flèches','Munitions pour arc. Après un combat, on récupère la moitié des flèches tirées en une minute de recherche. 20 flèches : 1 po.'],
  ['carreau','Carreaux','Munitions pour arbalète. Après un combat, on récupère la moitié des carreaux tirés.'],
  ['encre|plume|parchemin','Encre et plume','Pour écrire, copier une carte ou un sort.'],
  ['fourrure|trophee','Trophée','Souvenir d\'une chasse ou d\'une victoire. Il peut se vendre ou impressionner un interlocuteur.'],
@@ -603,3 +603,7 @@ export const ITEMS=[
 ];
 const _n=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 export function itemInfo(name){const n=_n(name);for(const[k,t,x]of ITEMS)if(new RegExp(k).test(n))return {t,x};return null}
+
+/* prix SRD lus dans les descriptions (« 25 po », « 5 pa », « 1 pc ») : sert au catalogue de base et au prix de revente */
+export function itemPrice(name){const i=itemInfo(name);if(!i)return null;const m=i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\.?\s*(?:,|$)/)||i.x.match(/(\d[\d ]*)\s*(po|pa|pc)\b/);if(!m)return null;const v=+m[1].replace(/\s/g,'');return m[2]==='po'?v:m[2]==='pa'?v/10:v/100}
+export const SHOP_BASE=['Potion de soins','Antidote','Trousse de soins','Torche','Corde','Lanterne','Flasque d\'huile','Rations','Outre d\'eau','Sac de couchage','Pied-de-biche','Sac d\'explorateur','Eau bénite','Dague','Javeline','Arc court','Épée courte','Rapière','Épée longue','Arbalète légère','Armure de cuir','Chemise de mailles','Bouclier','Outils de voleur','Carquois et flèches'];
