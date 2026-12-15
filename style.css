@@ -246,3 +246,58 @@ body.big #feed .fx span,body.big .check{font-size:18px}
 .ft{width:100%;border-collapse:collapse;font-size:15px}.ft td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}.ft td:first-child{width:2.5em;color:var(--mute)}
 .small{font-size:13px}
 .xpt th{text-align:start;font-size:13px;color:var(--mute);padding:4px}.xpt td:first-child{width:auto;color:inherit}
+/* ---------- fiche de personnage, disposition de la feuille papier ---------- */
+#sheet .card.tight{padding:12px}
+#sheet h3.foot{font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-align:center;color:var(--mute);margin:8px 0 0;font-family:Cinzel,serif}
+#sheet .pers h3.foot{margin:2px 0 10px}#sheet .pers h3.foot:last-child{margin-bottom:0}
+#sheet .small,.small{font-size:13px}
+button.small,.btn.small{min-height:36px;padding:4px 10px;font-size:14px}
+.cs-head{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);margin-bottom:16px}
+.cs-name{display:flex;gap:12px;align-items:center}
+.cs-name .nm{font:700 24px Cinzel,serif;border-width:0 0 2px;border-radius:0;background:transparent;padding:4px 2px}
+.cs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld input{border-width:0 0 1px;border-radius:0;background:transparent;min-height:38px;padding:4px 2px}
+.fld label,.fld .lab{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.fld .two{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+.xpv{min-height:30px;display:flex;align-items:end;font-size:15px}
+.cs{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.cs-col{display:grid;gap:12px;min-width:0}
+.cs-left{display:grid;gap:12px}
+.cs-side{display:grid;gap:12px;align-content:start;min-width:0}
+.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px 12px;gap:10px;align-items:center}
+.box.col{display:flex;flex-direction:column;text-align:center;gap:4px;padding:8px 6px}
+.box span,.shield span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.num{font:700 24px Cinzel,serif;min-width:44px;text-align:center}
+.num input{text-align:center;font:inherit;border:0;background:transparent;padding:0;min-height:36px}
+button.num{border-radius:50%;width:56px;height:56px;padding:0;margin:auto}
+.insp{display:flex;gap:10px;align-items:center;cursor:pointer}.insp input{width:26px;height:26px;min-height:0;accent-color:var(--gold)}
+.abs .ab{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--panel)}
+.abs .ab label{text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+.abs .ab button{margin:0;font:700 26px Cinzel,serif;border:0;background:transparent;min-height:44px;padding:0 8px;width:auto}
+.abs .ab input{width:58px;border-radius:20px;min-height:32px;font-size:15px}
+.lst{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 8px;align-items:center}
+.lst .pf{border:0;background:transparent;min-height:36px;min-width:30px;padding:0;color:var(--mist);font-size:16px;text-align:center}
+.lst button.pf:hover{color:var(--gold)}
+.lst .bn{min-height:34px;padding:2px 8px;min-width:48px;font-weight:700;font-size:15px}
+.lst>span:not(.pf){font-size:15px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.shield{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel);border:1px solid var(--line);padding:10px 6px 16px;clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);border-radius:12px 12px 0 0;text-align:center}
+.shield input{font:700 26px Cinzel,serif;text-align:center;border:0;background:transparent;width:70px;padding:0;min-height:40px}
+.hpbig{font:700 40px Cinzel,serif;text-align:center;margin:6px 0}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dsmini{display:grid;gap:6px;font-size:14px;justify-items:center}
+#dsBox .ds p{margin:0 0 6px;font-size:14px}
+.equip{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px}
+.coins{display:grid;gap:6px}
+.coins label{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;font-size:12px;color:var(--mute);text-transform:uppercase}
+.coins input{min-height:34px;padding:2px 4px;font-size:14px;text-align:center}
+#slotsCard{margin-top:16px}
+@media (min-width:560px){.cs-left{grid-template-columns:104px minmax(0,1fr)}.abs{grid-template-columns:1fr;align-content:start}}
+@media (min-width:760px){.cs-head{grid-template-columns:minmax(240px,1fr) 2fr;align-items:center}.cs{grid-template-columns:repeat(2,minmax(0,1fr))}.cs-col:last-child{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media (min-width:1080px){.cs{grid-template-columns:1.15fr 1fr 1fr}.cs-col:last-child{grid-column:auto;grid-template-columns:minmax(0,1fr)}}
+.abs .ab input{text-align:center}
+#restMsg:empty{display:none}
+#wN{flex:1 1 100%!important}
+.shield{clip-path:polygon(0 0,100% 0,100% 74%,50% 100%,0 74%);padding-bottom:24px}
+.shield span{font-size:11px}

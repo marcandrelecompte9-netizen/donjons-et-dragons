@@ -52,7 +52,7 @@ function buildChar(name,race,cls,bg){
   K.p.forEach((k,i)=>ab[k]=arr[i]+((R.b||{})[k]||0));
   const sk={};for(const n of K.sk)sk[n]=1;for(const n of R.sk||[])sk[n]=1;for(const n of K.exp||[])sk[n]=2;
   const c={name:name||'Aventurier',race,cls,lvl:1,xp:0,hd:K.hd,hdLeft:1,bg:bg||'',ab,sk,gold:K.gold,
-    slotsUsed:[],conds:[],ds:{s:0,f:0},weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),feats:R.t,spells:(K.sp||[]).slice()};
+    slotsUsed:[],conds:[],ds:{s:0,f:0},weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),speed:R.v||9,align:'',player:'',feats:R.t,spells:(K.sp||[]).slice()};
   c.hpMax=c.hp=Math.max(1,K.hd+mod(ab.con)+(R.hp||0)+(cls==='Ensorceleur'?1:0));c.ac=K.ac(c);
   return c;
 }
@@ -86,7 +86,7 @@ function migrate(){
   if(!S.pending)S.pending=[];
   for(const c of S.party)migrateChar(c);
 }
-function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];if(!c.spells)c.spells=((CLASSES[c.cls]||{}).sp||[]).slice();if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
+function migrateChar(c){if(c.speed==null)c.speed=(RACES[c.race]||{v:9}).v||9;if(!c.slotsUsed)c.slotsUsed=[];if(!c.spells)c.spells=((CLASSES[c.cls]||{}).sp||[]).slice();if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
   if(c.xp==null)c.xp=XPT[Math.max(0,Math.min(19,(+c.lvl||1)-1))];
   if(!c.hd)c.hd=(CLASSES[c.cls]||{hd:8}).hd;
   if(c.hdLeft==null)c.hdLeft=+c.lvl||1;
@@ -225,14 +225,16 @@ function setCur(i){if(i<0||i>=S.party.length)return;S.cur=i;save();renderSheet()
 $('#party').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='addHero'){openNew('add');return}setCur(+b.dataset.pc)});
 function renderSheet(){
   const c=C();
-  for(const el of document.querySelectorAll('[data-c]'))if(document.activeElement!==el)el.value=c[el.dataset.c]??'';
-  $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}"><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button></div>`).join('');
-  $('#sks').innerHTML=SK.map(([n,a])=>`<select data-sk="${esc(n)}" aria-label="Maîtrise ${esc(n)}"><option value="0"${!c.sk[n]?' selected':''}>–</option><option value="1"${c.sk[n]==1?' selected':''}>Maîtrise</option><option value="2"${c.sk[n]==2?' selected':''}>Expertise</option></select><span>${esc(n)} <span class="muted">${AB.find(x=>x[0]===a)[2]}</span></span><button data-rsk="${esc(n)}">${sg(skB(n,a))}</button>`).join('');
+  for(const el of document.querySelectorAll('[data-c]'))if(document.activeElement!==el){if(el.type==='checkbox')el.checked=!!c[el.dataset.c];else el.value=c[el.dataset.c]??''}
+  $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}" aria-label="Valeur de ${n}"></div>`).join('');
+  const PF=['○','●','◆'],PFN=['non maîtrisée','maîtrisée','expertise'];
+  $('#sks').innerHTML=SK.map(([n,a])=>{const v=c.sk[n]||0;return`<button class="pf" data-skp="${esc(n)}" aria-label="${esc(n)} : ${PFN[v]}. Changer">${PF[v]}</button><button class="bn" data-rsk="${esc(n)}" aria-label="Lancer ${esc(n)}">${sg(skB(n,a))}</button><span>${esc(n)} <span class="muted small">(${AB.find(x=>x[0]===a)[2]})</span></span>`}).join('');
   $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><b>${esc(w.n)}</b><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
-  $('#dsBox').innerHTML=dsHtml(c);
+  $('#dsBox').innerHTML=c.hp>0?`<div class="dsmini"><span>Réussites <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.s?'ok':''}"></i>`).join('')}</span></span><span>Échecs <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.f?'ko':''}"></i>`).join('')}</span></span></div>`:dsHtml(c);
   $('#portrait').innerHTML=c.img?`<img src="${c.img}" alt="Portrait de ${esc(c.name)}">`:`<span>${esc(initials(c.name))}</span>`;$('#imgDel').hidden=!c.img;
   $('#conds').innerHTML=c.conds.length?c.conds.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-cd="${i}" aria-label="Retirer l'état ${esc(k)}">✕</button></span>`).join(''):'<span class="muted">Aucun état</span>';
-  $('#svs').innerHTML=AB.map(([k,n,a])=>{const p=saveProf(c,k);return`<div class="ab sv"><span class="lab">${a}${p?' ●':''}</span><button data-rsv="${k}" aria-label="Jet de sauvegarde de ${n}">${sg(svB(c,k))}</button></div>`}).join('');
+  $('#svs').innerHTML=AB.map(([k,n,a])=>{const p=saveProf(c,k);return`<span class="pf" title="${p?'Maîtrisé':'Non maîtrisé'}">${p?'●':'○'}</span><button class="bn" data-rsv="${k}" aria-label="Jet de sauvegarde de ${n}">${sg(svB(c,k))}</button><span>${n}</span>`}).join('');
+  $('#pPass').textContent=10+skB('Perception','sag',c);$('#initB').textContent=sg(mod(c.ab.dex));
   renderClassCard(c);
   const sm=slotMax(c);$('#slotsCard').hidden=!sm.length&&!c.spells.length&&!castOf(c).ab;renderMagic(c);
   $('#slots').innerHTML=sm.map((n,l)=>n?`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`:'').join('');
@@ -240,15 +242,16 @@ function renderSheet(){
   renderTop();
 }
 $('#sheet').addEventListener('input',e=>{const el=e.target;
-  if(el.dataset.c){const k=el.dataset.c;C()[k]=['lvl','ac','hpMax','gold'].includes(k)?(+el.value||0):el.value;
+  if(el.dataset.c){const k=el.dataset.c;C()[k]=el.type==='checkbox'?el.checked:['lvl','ac','hpMax','gold','speed','hpTmp','pc','pa','pe','pp'].includes(k)?(+el.value||0):el.value;
     if(k==='hpMax')C().hp=Math.min(C().hp,C().hpMax);save();renderTop();}
   if(el.dataset.ab){C().ab[el.dataset.ab]=+el.value||10;save();clearTimeout(el._t);el._t=setTimeout(()=>{if(document.activeElement!==el)renderSheet()},600)}});
 $('#sheet').addEventListener('change',e=>{const el=e.target;
   if(el.dataset.sl){const[l]=el.dataset.sl.split(':').map(Number);const c=C();const n=slotMax(c)[l];c.slotsUsed[l]=Math.max(0,Math.min(n,(c.slotsUsed[l]||0)+(el.checked?1:-1)));save();renderSheet();return}
-  if(el.dataset.sk){C().sk[el.dataset.sk]=+el.value;save();renderSheet()}
   if(el.dataset.ab)renderSheet();});
 function toDice(r){go('dice');}
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=C();
+  if(b.dataset.skp){const n=b.dataset.skp;c.sk[n]=((c.sk[n]||0)+1)%3;save();renderSheet();$(`[data-skp="${CSS.escape(n)}"]`).focus();return}
+  if(b.id==='initB'){record('Initiative',rollF('1d20'+sg(mod(c.ab.dex)),advMode));go('dice');return}
   if(b.dataset.rsv){const k=b.dataset.rsv;record('Sauvegarde de '+AB.find(x=>x[0]===k)[1],rollF('1d20'+sg(svB(c,k)),advMode));go('dice')}
   if(b.dataset.sp){openSpell(b.dataset.sp);return}
   if(b.id==='spAdd'){const n=$('#spSel').value;if(n&&!c.spells.includes(n)){c.spells.push(n);save();renderSheet()}return}
@@ -274,7 +277,7 @@ const svB=(c,k)=>mod(c.ab[k])+(saveProf(c,k)?pbOf(c.lvl):0);
 function spellStats(c){const K=castOf(c);if(!K.ab)return null;const m=mod(c.ab[K.ab]),pb=pbOf(c.lvl);
   const lim=K.k==='known'?(KNOWN[c.cls]||[])[c.lvl-1]:Math.max(1,m+(K.t==='half'?Math.floor(c.lvl/2):c.lvl));
   return{ab:K.ab,dc:8+pb+m,atk:pb+m,can:(CANTRIPS[c.cls]||[])[c.lvl-1]||0,lim,k:K.k}}
-function renderClassCard(c){const F=FEATS[c.cls];$('#clsCard').hidden=!F;if(!F)return;const K=CLASSES[c.cls];
+function renderClassCard(c){const F=FEATS[c.cls];if(!F){$('#clsSum').textContent='';$('#clsF').innerHTML='';$('#clsN').textContent='';return}const K=CLASSES[c.cls];
   $('#clsSum').textContent=`${K.sum} Dé de vie d${K.hd}. Sauvegardes : ${K.sv.map(k=>AB_N[k]).join(', ')}. ${K.arm}`;
   $('#clsF').innerHTML=F.filter(f=>f[0]<=c.lvl).map(f=>`<details><summary><span class="muted">Niv. ${f[0]}</span> ${esc(f[1])}</summary><p>${esc(f[2])}</p></details>`).join('');
   const nx=F.filter(f=>f[0]===c.lvl+1);$('#clsN').textContent=c.lvl<20?(nx.length?`Au niveau ${c.lvl+1} : ${nx.map(f=>f[1]).join(', ')}.`:`Au niveau ${c.lvl+1} : plus de PV et de puissance.`):'Niveau maximum atteint.'}
@@ -321,7 +324,7 @@ $('#srB').onclick=()=>{const c=C();if(c.hdLeft<1){$('#restMsg').textContent="Plu
 $('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;c.slotsUsed=[];save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
   note(`Repos long de huit heures : ${c.name} récupère tous ses PV (${c.hp}/${c.hpMax}), ses dés de vie et ses emplacements de sorts.`);renderSheet()};
 $('#rmHero').onclick=()=>{if(S.party.length<2)return;const c=C();ask(`Retirer ${c.name} du groupe ?`,'Sa fiche sera supprimée. Le reste de la partie ne change pas.',()=>{S.party.splice(S.cur,1);S.cur=0;note(`${c.name} quitte le groupe.`);renderSheet()})};
-$('#dmgB').onclick=()=>{C().hp=Math.max(0,C().hp-(+$('#hpAmt').value||0));save();renderTop()};
+$('#dmgB').onclick=()=>{const c=C();let n=+$('#hpAmt').value||0;const t=Math.min(+c.hpTmp||0,n);c.hpTmp=(+c.hpTmp||0)-t;n-=t;c.hp=Math.max(0,c.hp-n);save();renderSheet()};
 $('#healB').onclick=()=>{C().hp=Math.min(C().hpMax,C().hp+(+$('#hpAmt').value||0));save();renderTop()};
 $('#wAdd').onclick=()=>{const n=$('#wN').value.trim(),dd=$('#wD').value.trim()||'1d6';if(!n)return;
   if(!rollF(dd)){$('#wD').value='';$('#wD').placeholder='ex. 1d8';return}
@@ -434,6 +437,7 @@ Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).
 Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a,c))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
 Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))})`).join(', ')}.
 Inventaire : ${c.items.join(' ; ')}.
+Vitesse ${c.speed||9} m${c.hpTmp?`, ${c.hpTmp} PV temporaires`:''}${c.align?`, alignement ${c.align}`:''}${c.insp?', a l\'inspiration':''}.${[['Traits',c.pTraits],['Idéaux',c.pIdeals],['Liens',c.pBonds],['Défauts',c.pFlaws]].filter(x=>x[1]).map(x=>` ${x[0]} : ${String(x[1]).replace(/\n/g,' ')}.`).join('')}
 Jets de sauvegarde : ${AB.map(([k,,a])=>`${a} ${sg(svB(c,k))}`).join(', ')}.
 Aptitudes de classe : ${(FEATS[c.cls]||[]).filter(f=>f[0]<=c.lvl).map(f=>f[1]).join(', ')||'voir capacités'}.${(()=>{const st=spellStats(c);return st?`
 Magie : ${AB_N[st.ab]}, DD des sorts ${st.dc}, attaque de sort ${sg(st.atk)}. Sorts : ${c.spells.join(', ')||'aucun'}.`:c.spells.length?`

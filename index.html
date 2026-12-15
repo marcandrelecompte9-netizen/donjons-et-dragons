@@ -47,85 +47,116 @@
 </section>
 
 <section id="sheet" hidden>
-  <div class="grid">
-    <div class="card">
-      <h2>Identité</h2>
-      <div class="row" style="margin-bottom:12px"><div id="portrait" class="portrait"></div>
-        <div><label class="btn" for="imgI">Choisir un portrait</label><input id="imgI" type="file" accept="image/*" class="vh"><button id="imgDel" hidden>Retirer</button><p id="imgMsg" class="muted"></p></div></div>
-      <div class="f2">
-        <div><label for="cName">Nom</label><input id="cName" data-c="name"></div>
-        <div><label for="cRace">Race</label><input id="cRace" data-c="race" list="race-dl"><datalist id="race-dl"></datalist></div>
-        <div><label for="cCls">Classe</label><input id="cCls" data-c="cls" list="cls-dl"><datalist id="cls-dl"></datalist></div>
-        <div><label for="cLvl">Niveau</label><input id="cLvl" type="number" min="1" max="20" data-c="lvl"></div>
-        <div style="grid-column:1/-1"><label for="cBg">Passé</label><input id="cBg" data-c="bg"></div>
-      </div>
-      <button id="rmHero" style="margin-top:12px" hidden>Retirer ce héros du groupe</button>
+  <!-- en-tête, comme sur la feuille papier -->
+  <div class="card cs-head">
+    <div class="cs-name">
+      <div id="portrait" class="portrait"></div>
+      <div style="flex:1;min-width:0"><input id="cName" data-c="name" class="nm" aria-label="Nom du personnage"><div class="lab">Nom du personnage</div>
+        <div class="row" style="margin-top:6px"><label class="btn small" for="imgI">Portrait</label><input id="imgI" type="file" accept="image/*" class="vh"><button id="imgDel" class="small" hidden>Retirer</button><span id="imgMsg" class="muted"></span></div></div>
     </div>
-    <div class="card">
-      <h2>Combat</h2>
-      <div class="row" style="gap:24px;margin-bottom:12px">
-        <div><div class="lab">Points de vie</div><div class="big"><span id="hpNow"></span><span class="muted"> / </span><span id="hpMaxV"></span></div></div>
-        <div><div class="lab">Classe d'armure</div><input id="cAc" type="number" data-c="ac" style="width:80px"></div>
-        <div><div class="lab">Bonus de maîtrise</div><div class="big" id="pb"></div></div>
-      </div>
-      <div class="hpctl"><input id="hpAmt" type="number" min="1" value="1" aria-label="Quantité"><button id="dmgB">Dégâts</button><button id="healB">Soins</button>
-        <label class="lab" for="cHpMax">PV max</label><input id="cHpMax" type="number" data-c="hpMax" style="width:80px"></div>
-      <div style="margin-top:14px"><div class="row" style="justify-content:space-between"><span class="lab">Expérience</span><span id="xpNow" class="muted"></span></div><div class="xpbar"><i id="xpBar"></i></div></div>
-      <div class="row" style="margin-top:12px"><span class="lab">Dés de vie restants : <b id="hdLeft"></b></span></div>
-      <div class="row" style="margin-top:8px"><button id="srB">Repos court</button><button id="lrB">Repos long</button></div>
-      <p id="restMsg" class="muted" aria-live="polite"></p>
-      <div id="dsBox"></div>
-      <h3 style="margin-top:16px">Armes</h3>
-      <div id="wps"></div>
-      <div class="row" style="margin-top:8px"><input id="wN" placeholder="Arme" style="flex:2"><input id="wD" placeholder="1d6" style="flex:1"><select id="wA" style="flex:1"><option value="dex">DEX</option><option value="for">FOR</option><option value="int">INT</option><option value="sag">SAG</option><option value="cha">CHA</option></select><button id="wAdd">Ajouter</button></div>
-    </div>
-    <div class="card">
-      <h2>Caractéristiques</h2>
-      <p class="muted" style="margin-top:-6px">Touchez le bonus pour lancer un test.</p>
-      <div class="abs" id="abs"></div>
-      <h3 style="margin-top:16px">Jets de sauvegarde</h3>
-      <p class="muted" style="margin-top:-6px">● = maîtrisé par la classe (bonus de maîtrise ajouté).</p>
-      <div class="abs" id="svs"></div>
-    </div>
-    <div class="card" id="clsCard" hidden>
-      <h2>Aptitudes de classe</h2>
-      <p class="muted" id="clsSum"></p>
-      <div id="clsF" class="feats"></div>
-      <p class="muted" id="clsN"></p>
-    </div>
-    <div class="card">
-      <h2>Compétences</h2>
-      <p class="muted" style="margin-top:-6px">Choisissez la maîtrise, puis touchez le bonus pour lancer.</p>
-      <div class="sk" id="sks"></div>
-    </div>
-    <div class="card">
-      <h2>Inventaire</h2>
-      <div class="row" style="margin-bottom:10px"><span class="lab">Pièces d'or</span><input id="cGold" type="number" min="0" data-c="gold" style="width:110px"></div>
-      <ul class="list" id="items"></ul>
-      <form class="row" id="itF"><input id="itI" placeholder="Nouvel objet" style="flex:1"><button>Ajouter</button></form>
-    </div>
-    <div class="card">
-      <h2>États</h2>
-      <div id="conds" class="chips"></div>
-      <div class="row" style="margin-top:10px"><select id="cSel" style="flex:1" aria-label="État à ajouter"></select><button id="cAdd">Ajouter</button></div>
-    </div>
-    <div class="card" id="slotsCard" hidden>
-      <h2>Magie</h2>
-      <div class="spst" id="spSt"></div>
-      <h3>Emplacements de sorts</h3>
-      <p class="muted" style="margin-top:-6px">Cochez un emplacement quand vous lancez un sort. Le repos long les rend tous (le repos court aussi pour l'occultiste).</p>
-      <div id="slots"></div>
-      <h3 style="margin-top:14px">Sorts</h3>
-      <p class="muted" style="margin-top:-6px">Touchez un sort pour lire ce qu'il fait.</p>
-      <div id="spL"></div>
-      <div class="row" id="spAddRow" style="margin-top:10px"><select id="spSel" style="flex:1" aria-label="Sort à ajouter"></select><button id="spAdd">Ajouter</button></div>
-    </div>
-    <div class="card">
-      <h2>Notes et capacités</h2>
-      <p class="muted" style="margin-top:-6px">Traits de race, dons, objets magiques, choix faits sur la fiche papier…</p>
-      <textarea id="cFeats" rows="7" data-c="feats"></textarea>
+    <div class="cs-meta">
+      <div class="fld"><div class="two"><input id="cCls" data-c="cls" list="cls-dl" aria-label="Classe"><input id="cLvl" type="number" min="1" max="20" data-c="lvl" aria-label="Niveau"></div><label for="cCls">Classe et niveau</label><datalist id="cls-dl"></datalist></div>
+      <div class="fld"><input id="cBg" data-c="bg"><label for="cBg">Historique</label></div>
+      <div class="fld"><input id="cPlayer" data-c="player"><label for="cPlayer">Nom du joueur</label></div>
+      <div class="fld"><input id="cRace" data-c="race" list="race-dl"><label for="cRace">Race</label><datalist id="race-dl"></datalist></div>
+      <div class="fld"><input id="cAlign" data-c="align" list="align-dl"><label for="cAlign">Alignement</label><datalist id="align-dl"><option value="Loyal bon"><option value="Neutre bon"><option value="Chaotique bon"><option value="Loyal neutre"><option value="Neutre"><option value="Chaotique neutre"><option value="Loyal mauvais"><option value="Neutre mauvais"><option value="Chaotique mauvais"></datalist></div>
+      <div class="fld"><div class="xpv" id="xpNow"></div><div class="xpbar"><i id="xpBar"></i></div><span class="lab">Points d'expérience</span></div>
     </div>
   </div>
+
+  <div class="cs">
+    <!-- colonne gauche : caractéristiques, sauvegardes, compétences -->
+    <div class="cs-col">
+      <div class="cs-left">
+        <div class="abs" id="abs" aria-label="Caractéristiques"></div>
+        <div class="cs-side">
+          <div class="box row"><label class="insp"><input type="checkbox" data-c="insp" id="cInsp"> <span>Inspiration</span></label></div>
+          <div class="box row"><b class="num" id="pb"></b><span>Bonus de maîtrise</span></div>
+          <div class="card tight"><div class="lst" id="svs"></div><h3 class="foot">Jets de sauvegarde</h3></div>
+          <div class="card tight"><p class="muted small">Touchez ○ pour la maîtrise (● maîtrise, ◆ expertise), puis le bonus pour lancer.</p><div class="lst" id="sks"></div><h3 class="foot">Compétences</h3></div>
+        </div>
+      </div>
+      <div class="box row"><b class="num" id="pPass"></b><span>Sagesse (Perception) passive</span></div>
+      <div class="card tight"><textarea id="cProfs" data-c="profs" rows="5" placeholder="Armures, armes, outils, langues…"></textarea><h3 class="foot">Autres maîtrises et langues</h3></div>
+    </div>
+
+    <!-- colonne centrale : combat, attaques, équipement -->
+    <div class="cs-col">
+      <div class="trio">
+        <div class="shield"><input id="cAc" type="number" data-c="ac" aria-label="Classe d'armure"><span>Classe d'armure</span></div>
+        <div class="box col"><button id="initB" class="num" aria-label="Lancer l'initiative"></button><span>Initiative</span></div>
+        <div class="box col"><div class="num"><input id="cSpeed" type="number" step="1.5" min="0" data-c="speed" aria-label="Vitesse en mètres"></div><span>Vitesse (m)</span></div>
+      </div>
+      <div class="card tight">
+        <div class="row" style="justify-content:space-between"><span class="lab">Points de vie maximum</span><input id="cHpMax" type="number" data-c="hpMax" style="width:80px" aria-label="PV maximum"></div>
+        <div class="hpbig"><span id="hpNow"></span><span class="muted"> / </span><span id="hpMaxV"></span></div>
+        <div class="hpctl"><input id="hpAmt" type="number" min="1" value="1" aria-label="Quantité"><button id="dmgB">Dégâts</button><button id="healB">Soins</button></div>
+        <h3 class="foot">Points de vie actuels</h3>
+      </div>
+      <div class="card tight"><div class="row" style="justify-content:space-between"><input id="cHpTmp" type="number" min="0" data-c="hpTmp" style="width:90px" aria-label="PV temporaires"><span class="muted small">absorbés en premier</span></div><h3 class="foot">Points de vie temporaires</h3></div>
+      <div class="duo">
+        <div class="card tight"><div class="num" id="hdLeft"></div><div class="row" style="margin-top:6px"><button id="srB" class="small">Repos court</button><button id="lrB" class="small">Repos long</button></div><h3 class="foot">Dés de vie</h3></div>
+        <div class="card tight"><div id="dsBox"></div><h3 class="foot">Jets contre la mort</h3></div>
+      </div>
+      <p id="restMsg" class="muted" aria-live="polite"></p>
+      <div class="card tight">
+        <div id="wps"></div>
+        <div class="row" style="margin-top:8px"><input id="wN" placeholder="Arme" style="flex:2"><input id="wD" placeholder="1d6" style="flex:1"><select id="wA" style="flex:1"><option value="dex">DEX</option><option value="for">FOR</option><option value="int">INT</option><option value="sag">SAG</option><option value="cha">CHA</option></select><button id="wAdd">Ajouter</button></div>
+        <h3 class="foot">Attaques et incantations</h3>
+      </div>
+      <div class="card tight">
+        <div class="equip">
+          <div class="coins">
+            <label>pc<input type="number" min="0" data-c="pc" aria-label="Pièces de cuivre"></label>
+            <label>pa<input type="number" min="0" data-c="pa" aria-label="Pièces d'argent"></label>
+            <label>pe<input type="number" min="0" data-c="pe" aria-label="Pièces d'électrum"></label>
+            <label>po<input id="cGold" type="number" min="0" data-c="gold" aria-label="Pièces d'or"></label>
+            <label>pp<input type="number" min="0" data-c="pp" aria-label="Pièces de platine"></label>
+          </div>
+          <div style="min-width:0"><ul class="list" id="items"></ul>
+            <form class="row" id="itF"><input id="itI" placeholder="Nouvel objet" style="flex:1"><button>Ajouter</button></form></div>
+        </div>
+        <h3 class="foot">Équipement</h3>
+      </div>
+    </div>
+
+    <!-- colonne droite : personnalité, capacités -->
+    <div class="cs-col">
+      <div class="card tight pers">
+        <textarea data-c="pTraits" rows="3" aria-label="Traits de personnalité"></textarea><h3 class="foot">Traits de personnalité</h3>
+        <textarea data-c="pIdeals" rows="2" aria-label="Idéaux"></textarea><h3 class="foot">Idéaux</h3>
+        <textarea data-c="pBonds" rows="2" aria-label="Liens"></textarea><h3 class="foot">Liens</h3>
+        <textarea data-c="pFlaws" rows="2" aria-label="Défauts"></textarea><h3 class="foot">Défauts</h3>
+      </div>
+      <div class="card tight" id="clsCard">
+        <p class="muted small" id="clsSum"></p>
+        <div id="clsF" class="feats"></div>
+        <p class="muted small" id="clsN"></p>
+        <label class="lab" for="cFeats">Traits de race, dons, objets magiques, notes</label>
+        <textarea id="cFeats" rows="6" data-c="feats"></textarea>
+        <h3 class="foot">Capacités et traits</h3>
+      </div>
+      <div class="card tight">
+        <div id="conds" class="chips"></div>
+        <div class="row" style="margin-top:10px"><select id="cSel" style="flex:1" aria-label="État à ajouter"></select><button id="cAdd">Ajouter</button></div>
+        <h3 class="foot">États</h3>
+      </div>
+    </div>
+  </div>
+
+  <!-- page des sorts -->
+  <div class="card" id="slotsCard" hidden>
+    <h2>Sorts</h2>
+    <div class="spst" id="spSt"></div>
+    <h3>Emplacements de sorts</h3>
+    <p class="muted" style="margin-top:-6px">Cochez un emplacement quand vous lancez un sort. Le repos long les rend tous (le repos court aussi pour l'occultiste).</p>
+    <div id="slots"></div>
+    <h3 style="margin-top:14px">Sorts connus</h3>
+    <p class="muted" style="margin-top:-6px">Touchez un sort pour lire ce qu'il fait.</p>
+    <div id="spL"></div>
+    <div class="row" id="spAddRow" style="margin-top:10px"><select id="spSel" style="flex:1" aria-label="Sort à ajouter"></select><button id="spAdd">Ajouter</button></div>
+  </div>
+  <button id="rmHero" style="margin-top:16px" hidden>Retirer ce héros du groupe</button>
 </section>
 
 <section id="dice" hidden>
