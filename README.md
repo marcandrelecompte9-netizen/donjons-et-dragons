@@ -19,6 +19,13 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Guide de démarrage** au premier lancement, à revoir depuis les Réglages.
 - **Jets contre la mort et états** : un héros à 0 PV fait ses jets contre la mort (3 réussites : stable, 3 échecs : mort, 20 naturel : il se relève). Les états 5e (empoisonné, à terre, effrayé…) sont suivis par héros et ajoutés par le Maître du Jeu.
 - **Dés animés** : un d20 roule à l'écran avec un bruit de dés, en or pour un 20 naturel et en rouge pour un 1.
+- **Règles de D&D 5e intégrées** (d'après le SRD 5.1, licence CC-BY-4.0) :
+  - 12 classes (Barbare, Barde, Clerc, Druide, Ensorceleur, Guerrier, Magicien, Moine, Occultiste, Paladin, Rôdeur, Roublard) et 9 races, avec leurs bonus.
+  - Aptitudes de classe du niveau 1 au 20, affichées sur la fiche selon le niveau ; à chaque montée de niveau, les nouvelles aptitudes sont annoncées.
+  - Jets de sauvegarde avec maîtrise de classe, bonus de maîtrise, PV par niveau.
+  - Magie : DD des sorts, bonus d'attaque de sort, sorts mineurs et sorts connus ou préparés, emplacements pour lanceurs complets, demi-lanceurs et magie de pacte (occultiste, récupérée au repos court), plus de 150 sorts décrits.
+  - Onglet **Règles** avec recherche : caractéristiques, niveaux et XP, tests et avantage, combat, mort et repos, magie, états, équipement, XP des monstres, classes, races et sorts.
+  - Le Maître du Jeu reçoit les sauvegardes, les aptitudes et les sorts de chaque héros et applique les règles 5e.
 - **Pensé pour une table de 5 joueurs et un seul appareil** :
   - « + Héros », puis « Ajouter et créer le suivant », pour inscrire tous les joueurs d'affilée ; on peut recopier le niveau, les PV et la CA de chaque fiche papier.
   - **Tour de table** : « Qui agit ? » choisit le joueur, on écrit ou dicte son action, « Ajouter au tour » passe au joueur suivant, et « Envoyer » transmet toutes les actions au Maître du Jeu en une seule fois (moins cher et plus rapide). Si une phrase dictée commence par le nom d'un héros (« Arya escalade le mur »), elle lui est attribuée.

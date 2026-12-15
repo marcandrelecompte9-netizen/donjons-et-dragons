@@ -26,6 +26,7 @@
     <button role="tab" data-t="dice">Dés</button>
     <button role="tab" data-t="jour">Journal</button>
     <button role="tab" data-t="carte">Carte</button>
+    <button role="tab" data-t="regles">Règles</button>
   </nav>
 </header>
 <main>
@@ -53,8 +54,8 @@
         <div><label class="btn" for="imgI">Choisir un portrait</label><input id="imgI" type="file" accept="image/*" class="vh"><button id="imgDel" hidden>Retirer</button><p id="imgMsg" class="muted"></p></div></div>
       <div class="f2">
         <div><label for="cName">Nom</label><input id="cName" data-c="name"></div>
-        <div><label for="cRace">Race</label><input id="cRace" data-c="race"></div>
-        <div><label for="cCls">Classe</label><input id="cCls" data-c="cls"></div>
+        <div><label for="cRace">Race</label><input id="cRace" data-c="race" list="race-dl"><datalist id="race-dl"></datalist></div>
+        <div><label for="cCls">Classe</label><input id="cCls" data-c="cls" list="cls-dl"><datalist id="cls-dl"></datalist></div>
         <div><label for="cLvl">Niveau</label><input id="cLvl" type="number" min="1" max="20" data-c="lvl"></div>
         <div style="grid-column:1/-1"><label for="cBg">Passé</label><input id="cBg" data-c="bg"></div>
       </div>
@@ -82,6 +83,15 @@
       <h2>Caractéristiques</h2>
       <p class="muted" style="margin-top:-6px">Touchez le bonus pour lancer un test.</p>
       <div class="abs" id="abs"></div>
+      <h3 style="margin-top:16px">Jets de sauvegarde</h3>
+      <p class="muted" style="margin-top:-6px">● = maîtrisé par la classe (bonus de maîtrise ajouté).</p>
+      <div class="abs" id="svs"></div>
+    </div>
+    <div class="card" id="clsCard" hidden>
+      <h2>Aptitudes de classe</h2>
+      <p class="muted" id="clsSum"></p>
+      <div id="clsF" class="feats"></div>
+      <p class="muted" id="clsN"></p>
     </div>
     <div class="card">
       <h2>Compétences</h2>
@@ -100,12 +110,19 @@
       <div class="row" style="margin-top:10px"><select id="cSel" style="flex:1" aria-label="État à ajouter"></select><button id="cAdd">Ajouter</button></div>
     </div>
     <div class="card" id="slotsCard" hidden>
-      <h2>Emplacements de sorts</h2>
-      <p class="muted" style="margin-top:-6px">Cochez un emplacement quand vous lancez un sort. Le repos long les rend tous.</p>
+      <h2>Magie</h2>
+      <div class="spst" id="spSt"></div>
+      <h3>Emplacements de sorts</h3>
+      <p class="muted" style="margin-top:-6px">Cochez un emplacement quand vous lancez un sort. Le repos long les rend tous (le repos court aussi pour l'occultiste).</p>
       <div id="slots"></div>
+      <h3 style="margin-top:14px">Sorts</h3>
+      <p class="muted" style="margin-top:-6px">Touchez un sort pour lire ce qu'il fait.</p>
+      <div id="spL"></div>
+      <div class="row" id="spAddRow" style="margin-top:10px"><select id="spSel" style="flex:1" aria-label="Sort à ajouter"></select><button id="spAdd">Ajouter</button></div>
     </div>
     <div class="card">
-      <h2>Capacités</h2>
+      <h2>Notes et capacités</h2>
+      <p class="muted" style="margin-top:-6px">Traits de race, dons, objets magiques, choix faits sur la fiche papier…</p>
       <textarea id="cFeats" rows="7" data-c="feats"></textarea>
     </div>
   </div>
@@ -142,6 +159,20 @@
   </div>
   <p class="muted">Le Maître du Jeu IA ajoute lui-même les nouveaux PNJ, indices et quêtes au fil de l'histoire.</p>
 </section>
+<section id="regles" hidden>
+  <div class="card rhead">
+    <h2>Règles du jeu</h2>
+    <input id="rQ" type="search" placeholder="Chercher : avantage, Boule de feu, rage, à terre…" aria-label="Chercher dans les règles">
+  </div>
+  <div id="rules"></div>
+  <details class="card rl" id="rSpD"><summary><h2>Les sorts <span class="muted" id="rSpN"></span></h2></summary>
+    <div class="row" style="margin-bottom:10px"><select id="rC" style="flex:1" aria-label="Classe"></select><select id="rL" style="flex:1" aria-label="Niveau de sort"></select></div>
+    <p class="muted">C = concentration · R = rituel.</p>
+    <div id="rSp"></div>
+  </details>
+  <p class="muted small">Règles résumées d'après le System Reference Document 5.1 de Wizards of the Coast, sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY-4.0</a>. Donjons & Dragons est une marque de Wizards of the Coast ; cette application n'est pas un produit officiel.</p>
+</section>
+
 <section id="carte" hidden>
   <div class="mapwrap"><div id="map"></div>
     <div class="card"><h2 id="plN"></h2><p id="plD"></p><button class="pri" id="goPl" hidden>S'y rendre</button>
@@ -211,6 +242,7 @@
   <h3 id="gdT"></h3><p id="gdP"></p><div class="gdots" id="gdDots"></div>
   <div class="row" style="justify-content:flex-end"><button id="gdPrev">Précédent</button><button class="pri" id="gdNext">Suivant</button></div>
 </dialog>
+<dialog id="spD"><h3 id="spT"></h3><div id="spB"></div><div class="row" style="justify-content:flex-end"><button id="spDel">Retirer de la fiche</button><button class="pri" id="spNo">Fermer</button></div></dialog>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Annuler</button><button class="pri" id="dlgYes">Confirmer</button></div></dialog>
 
 <script type="module" src="app.js"></script>

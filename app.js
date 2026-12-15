@@ -1,3 +1,4 @@
+import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
@@ -33,31 +34,7 @@ Sur le panneau d'affichage, l'avis du bourgmestre : *« 500 PO pour le retour de
 Dehors, au loin, une **cloche** se met à sonner toute seule. Les villageois se figent. Que fais-tu, ${name} ?`;
 
 
-const XPT=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
-const RACES={
- 'Humain':{b:{for:1,dex:1,con:1,int:1,sag:1,cha:1},t:"Humain : +1 à toutes les caractéristiques."},
- 'Elfe':{b:{dex:2},sk:['Perception'],t:"Elfe : vision dans le noir, avantage contre le charme, la magie ne peut pas l'endormir, transe de 4 h au lieu de dormir."},
- 'Nain':{b:{con:2},t:"Nain : vision dans le noir, avantage aux jets de sauvegarde contre le poison et résistance aux dégâts de poison."},
- 'Tieffelin':{b:{cha:2,int:1},t:"Tieffelin : vision dans le noir, résistance aux dégâts de feu, sort mineur Thaumaturgie."},
- 'Drakéide':{b:{for:2,cha:1},t:"Drakéide (ascendance rouge) : souffle de feu en cône de 4,5 m, 2d6 dégâts, JS DEX DD 8 + CON + maîtrise, une fois par repos ; résistance au feu."}};
-const CLASSES={
- 'Guerrier':{hd:10,p:['for','con','dex','sag','cha','int'],ac:c=>18,sk:['Athlétisme','Perception'],w:[['Épée longue','for','1d8+2'],['Arbalète légère','dex','1d8'],['Hachette de lancer','for','1d6']],it:['Cotte de mailles','Bouclier',"Sac d'aventurier",'Torches','Corde de 15 m'],gold:10,
-  f:"Style de combat Duel : +2 aux dégâts avec une arme à une main (déjà compté pour l'épée longue).\nSecond souffle : une fois par repos, action bonus pour récupérer 1d10 + niveau PV."},
- 'Magicien':{hd:6,p:['int','con','dex','sag','cha','for'],ac:c=>10+mod(c.ab.dex),sk:['Arcanes','Investigation'],w:[['Trait de feu (sort)','int','1d10',1],['Bâton','for','1d6'],['Dague','dex','1d4']],it:['Grimoire','Baguette (focaliseur arcanique)',"Sac d'érudit",'Encre et plume'],gold:10,
-  f:"Sorts mineurs : Trait de feu, Lumière, Main du mage.\nSorts de niveau 1 (2 emplacements par repos long) : Projectile magique (3 × 1d4+1, touche toujours), Bouclier (+5 CA en réaction), Sommeil (5d8 PV de créatures), Armure du mage (CA 13 + DEX).\nDD des sorts : 8 + maîtrise + INT."},
- 'Rôdeur':{hd:10,p:['dex','sag','con','for','int','cha'],ac:c=>12+mod(c.ab.dex),sk:['Survie','Perception','Discrétion'],w:[['Arc long','dex','1d8'],['Épée courte','dex','1d6'],['Épée courte (seconde main)','dex','1d6',1]],it:['Armure de cuir clouté','Carquois de 20 flèches',"Sac d'explorateur",'Cape de voyage'],gold:10,
-  f:"Ennemi juré : les morts-vivants (avantage pour les pister et pour se souvenir d'informations sur eux).\nExplorateur-né : les marais (on ne s'y perd pas, on y voyage sans ralentir)."},
- 'Roublard':{hd:8,p:['dex','con','cha','int','sag','for'],ac:c=>11+mod(c.ab.dex),sk:['Discrétion','Perception','Tromperie','Acrobaties','Escamotage'],exp:['Discrétion'],w:[['Rapière','dex','1d8'],['Arc court','dex','1d6'],['Dague de lancer','dex','1d4']],it:['Outils de voleur (expertise)','Armure de cuir','Cape sombre','Corde de 15 m','2 dagues de lancer'],gold:15,
-  f:"Attaque sournoise : +1d6 dégâts une fois par tour si vous avez l'avantage, ou si un allié est à côté de la cible (+1d6 tous les 2 niveaux).\nExpertise : Discrétion et outils de voleur (bonus de maîtrise doublé).\nJargon des voleurs : langage secret des bas-fonds."},
- 'Clerc':{hd:8,p:['sag','con','for','dex','cha','int'],ac:c=>16+Math.min(2,mod(c.ab.dex)),sk:['Médecine','Religion','Perspicacité'],w:[["Masse d'armes",'for','1d6'],['Flamme sacrée (sort)','sag','1d8',1],['Arbalète légère','dex','1d8']],it:["Cotte d'écailles",'Bouclier','Symbole sacré',"Sac d'ecclésiastique"],gold:15,
-  f:"Domaine de la Vie : vos sorts de soin rendent en plus 2 + niveau du sort PV.\nSorts mineurs : Flamme sacrée (JS DEX), Assistance, Lumière.\nSorts de niveau 1 (2 emplacements par repos long) : Soins (1d8 + SAG), Mot de guérison (1d4 + SAG, à distance), Bénédiction, Bouclier de la foi.\nDD des sorts : 8 + maîtrise + SAG."},
- 'Barde':{hd:8,p:['cha','dex','con','sag','int','for'],ac:c=>11+mod(c.ab.dex),sk:['Persuasion','Représentation','Tromperie'],w:[['Rapière','dex','1d8'],['Moquerie cruelle (sort)','cha','1d4',1],['Dague','dex','1d4']],it:['Luth','Armure de cuir',"Sac d'artiste",'Costume de scène'],gold:15,
-  f:"Inspiration bardique (1d6) : autant de fois que votre modificateur de CHA par repos long, un allié ajoute le dé à un jet.\nSorts mineurs : Moquerie cruelle (JS SAG), Illusion mineure.\nSorts de niveau 1 (2 emplacements par repos long) : Charme-personne, Mot de guérison, Murmures dissonants (3d6), Héroïsme.\nDD des sorts : 8 + maîtrise + CHA."}};
-/* emplacements de sorts : lanceurs complets ; le rôdeur lance comme un lanceur complet de la moitié de son niveau */
-const FULL=[[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
-const CASTER={Magicien:'full',Clerc:'full',Barde:'full','Rôdeur':'half'};
-function slotMax(c){const t=CASTER[c.cls];const l=+c.lvl||1;if(!t)return [];
-  if(t==='full')return FULL[Math.min(20,l)-1];if(l<2)return [];return FULL[Math.ceil(l/2)-1].slice(0,5)}
+const XPT=_XPT;
 const PLACES=[
  {id:'auberge',n:'Auberge du Crapaud Pendu',x:190,y:250,d:"La seule auberge du village. Grenouille y sert une bière tiède et beaucoup de silence."},
  {id:'place',n:'Place du village',x:285,y:290,d:"Le puits, le panneau d'affichage et l'avis de recherche pour Élina."},
@@ -75,8 +52,8 @@ function buildChar(name,race,cls,bg){
   K.p.forEach((k,i)=>ab[k]=arr[i]+((R.b||{})[k]||0));
   const sk={};for(const n of K.sk)sk[n]=1;for(const n of R.sk||[])sk[n]=1;for(const n of K.exp||[])sk[n]=2;
   const c={name:name||'Aventurier',race,cls,lvl:1,xp:0,hd:K.hd,hdLeft:1,bg:bg||'',ab,sk,gold:K.gold,
-    slotsUsed:[],conds:[],ds:{s:0,f:0},weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),feats:K.f+'\n'+R.t};
-  c.hpMax=c.hp=Math.max(1,K.hd+mod(ab.con));c.ac=K.ac(c);
+    slotsUsed:[],conds:[],ds:{s:0,f:0},weapons:K.w.map(([n,a,d,sp])=>sp?{n,a,d,s:1}:{n,a,d}),items:K.it.slice(),feats:R.t,spells:(K.sp||[]).slice()};
+  c.hpMax=c.hp=Math.max(1,K.hd+mod(ab.con)+(R.hp||0)+(cls==='Ensorceleur'?1:0));c.ac=K.ac(c);
   return c;
 }
 function fresh(c,sc){c=c||buildChar('Bobafett','Humain','Roublard','Chasseur de primes mercenaire');sc=sc||{type:'brume'};
@@ -109,7 +86,7 @@ function migrate(){
   if(!S.pending)S.pending=[];
   for(const c of S.party)migrateChar(c);
 }
-function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
+function migrateChar(c){if(!c.slotsUsed)c.slotsUsed=[];if(!c.spells)c.spells=((CLASSES[c.cls]||{}).sp||[]).slice();if(!c.conds)c.conds=[];if(!c.ds)c.ds={s:0,f:0};
   if(c.xp==null)c.xp=XPT[Math.max(0,Math.min(19,(+c.lvl||1)-1))];
   if(!c.hd)c.hd=(CLASSES[c.cls]||{hd:8}).hd;
   if(c.hdLeft==null)c.hdLeft=+c.lvl||1;
@@ -255,8 +232,10 @@ function renderSheet(){
   $('#dsBox').innerHTML=dsHtml(c);
   $('#portrait').innerHTML=c.img?`<img src="${c.img}" alt="Portrait de ${esc(c.name)}">`:`<span>${esc(initials(c.name))}</span>`;$('#imgDel').hidden=!c.img;
   $('#conds').innerHTML=c.conds.length?c.conds.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-cd="${i}" aria-label="Retirer l'état ${esc(k)}">✕</button></span>`).join(''):'<span class="muted">Aucun état</span>';
-  const sm=slotMax(c);$('#slotsCard').hidden=!sm.length;
-  $('#slots').innerHTML=sm.map((n,l)=>`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`).join('');
+  $('#svs').innerHTML=AB.map(([k,n,a])=>{const p=saveProf(c,k);return`<div class="ab sv"><span class="lab">${a}${p?' ●':''}</span><button data-rsv="${k}" aria-label="Jet de sauvegarde de ${n}">${sg(svB(c,k))}</button></div>`}).join('');
+  renderClassCard(c);
+  const sm=slotMax(c);$('#slotsCard').hidden=!sm.length&&!c.spells.length&&!castOf(c).ab;renderMagic(c);
+  $('#slots').innerHTML=sm.map((n,l)=>n?`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`:'').join('');
   $('#items').innerHTML=c.items.map((t,i)=>`<li><span>${esc(t)}</span><button class="x" data-it="${i}" aria-label="Retirer">✕</button></li>`).join('');
   renderTop();
 }
@@ -270,6 +249,9 @@ $('#sheet').addEventListener('change',e=>{const el=e.target;
   if(el.dataset.ab)renderSheet();});
 function toDice(r){go('dice');}
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=C();
+  if(b.dataset.rsv){const k=b.dataset.rsv;record('Sauvegarde de '+AB.find(x=>x[0]===k)[1],rollF('1d20'+sg(svB(c,k)),advMode));go('dice')}
+  if(b.dataset.sp){openSpell(b.dataset.sp);return}
+  if(b.id==='spAdd'){const n=$('#spSel').value;if(n&&!c.spells.includes(n)){c.spells.push(n);save();renderSheet()}return}
   if(b.dataset.rab){const k=b.dataset.rab;record('Test de '+AB.find(x=>x[0]===k)[1],rollF('1d20'+sg(mod(c.ab[k])),advMode));go('dice')}
   if(b.dataset.rsk){const n=b.dataset.rsk,a=SK.find(x=>x[0]===n)[1];record(n,rollF('1d20'+sg(skB(n,a)),advMode));go('dice')}
   if(b.dataset.wat){const w=c.weapons[+b.dataset.wat];record('Attaque : '+w.n,rollF('1d20'+sg(mod(c.ab[w.a])+pbOf(c.lvl)),advMode));go('dice')}
@@ -279,12 +261,61 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 });
 function gainXp(n,fx,c=C()){
  c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
-  while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con));c.hpMax+=g;c.hp+=g;c.hdLeft++;
-    fx.push({t:`Niveau ${c.lvl} ! +${g} PV max`,c:'pos'});}
+  while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con)+((RACES[c.race]||{}).hp||0)+(c.cls==='Ensorceleur'?1:0));c.hpMax+=g;c.hp+=g;c.hdLeft++;
+    fx.push({t:`Niveau ${c.lvl} ! +${g} PV max`,c:'pos'});
+    for(const f of (FEATS[c.cls]||[]).filter(f=>f[0]===c.lvl))fx.push({t:`Nouvelle aptitude : ${f[1]}`,c:'pos'});
+    if(pbOf(c.lvl)>pbOf(c.lvl-1))fx.push({t:`Bonus de maîtrise ${sg(pbOf(c.lvl))}`,c:'pos'});
+    const sm=slotMax(c),pm=slotMax({...c,lvl:c.lvl-1});if(sm.length>pm.length)fx.push({t:`Sorts de niveau ${sm.length} débloqués`,c:'pos'});}
 }
+/* ---------- règles : sauvegardes, classe, magie ---------- */
+const castOf=c=>(CLASSES[c.cls]||{}).cast||{};
+const saveProf=(c,k)=>((CLASSES[c.cls]||{}).sv||[]).includes(k)||(c.cls==='Roublard'&&k==='sag'&&c.lvl>=15)||(c.cls==='Moine'&&c.lvl>=14);
+const svB=(c,k)=>mod(c.ab[k])+(saveProf(c,k)?pbOf(c.lvl):0);
+function spellStats(c){const K=castOf(c);if(!K.ab)return null;const m=mod(c.ab[K.ab]),pb=pbOf(c.lvl);
+  const lim=K.k==='known'?(KNOWN[c.cls]||[])[c.lvl-1]:Math.max(1,m+(K.t==='half'?Math.floor(c.lvl/2):c.lvl));
+  return{ab:K.ab,dc:8+pb+m,atk:pb+m,can:(CANTRIPS[c.cls]||[])[c.lvl-1]||0,lim,k:K.k}}
+function renderClassCard(c){const F=FEATS[c.cls];$('#clsCard').hidden=!F;if(!F)return;const K=CLASSES[c.cls];
+  $('#clsSum').textContent=`${K.sum} Dé de vie d${K.hd}. Sauvegardes : ${K.sv.map(k=>AB_N[k]).join(', ')}. ${K.arm}`;
+  $('#clsF').innerHTML=F.filter(f=>f[0]<=c.lvl).map(f=>`<details><summary><span class="muted">Niv. ${f[0]}</span> ${esc(f[1])}</summary><p>${esc(f[2])}</p></details>`).join('');
+  const nx=F.filter(f=>f[0]===c.lvl+1);$('#clsN').textContent=c.lvl<20?(nx.length?`Au niveau ${c.lvl+1} : ${nx.map(f=>f[1]).join(', ')}.`:`Au niveau ${c.lvl+1} : plus de PV et de puissance.`):'Niveau maximum atteint.'}
+const cnt=(l,n,m)=>`<span${n>m?' class="neg" title="Plus que le nombre permis par les règles"':''}>${l} <b>${n} / ${m}</b></span>`;
+function renderMagic(c){const st=spellStats(c);
+  $('#spSt').innerHTML=st?`<span>Caractéristique <b>${AB_N[st.ab]}</b></span><span>DD des sorts <b>${st.dc}</b></span><span>Attaque de sort <b>${sg(st.atk)}</b></span>${cnt('Sorts mineurs',c.spells.filter(n=>(spellBy(n)||{}).l===0).length,st.can)}${cnt(st.k==='known'?'Sorts connus':'Sorts préparés',c.spells.filter(n=>(spellBy(n)||{l:1}).l>0).length,st.lim)}`:'';
+  const by={};for(const n of c.spells){const l=(spellBy(n)||{l:'?'}).l;(by[l]=by[l]||[]).push(n)}
+  $('#spL').innerHTML=Object.keys(by).sort().map(l=>`<div class="spl"><span class="lab">${l==='0'?'Sorts mineurs':l==='?'?'Autres':'Niveau '+l}</span><span class="chips">${by[l].map(n=>`<button class="chip" data-sp="${esc(n)}">${esc(n)}</button>`).join('')}</span></div>`).join('')||'<p class="muted">Aucun sort.</p>';
+  const L=CLASS_LETTER[c.cls],mx=slotMax(c).length;
+  const av=SPELLS.filter(x=>(!L||x.k.includes(L))&&x.l<=mx&&!c.spells.includes(x.n)&&(x.l>0||st));
+  $('#spSel').innerHTML=Array.from({length:10},(_,l)=>{const g=av.filter(x=>x.l===l);return g.length?`<optgroup label="${l?'Niveau '+l:'Sorts mineurs'}">${g.map(x=>`<option>${esc(x.n)}</option>`).join('')}</optgroup>`:''}).join('');
+  $('#spAddRow').hidden=!av.length}
+function spellHtml(x){return`<p class="muted">${x.l?'Niveau '+x.l:'Sort mineur'} · ${esc(x.e)}${x.r?' · rituel':''}${x.c?' · concentration':''}</p><p><b>Incantation</b> ${esc(x.t)} · <b>Portée</b> ${esc(x.p)} · <b>Durée</b> ${esc(x.d)}</p><p>${esc(x.x)}</p><p class="muted">Classes : ${[...x.k].map(k=>Object.keys(CLASS_LETTER).find(c=>CLASS_LETTER[c]===k)).join(', ')}</p>`}
+let spOpen=null;
+function openSpell(n){spOpen=n;const x=spellBy(n);$('#spT').textContent=n;$('#spB').innerHTML=x?spellHtml(x):'<p class="muted">Sort ajouté à la main.</p>';$('#spDel').hidden=!C().spells.includes(n);$('#spD').showModal()}
+$('#spNo').onclick=()=>$('#spD').close();
+$('#spDel').onclick=()=>{const c=C();c.spells=c.spells.filter(x=>x!==spOpen);save();renderSheet();$('#spD').close()};
+$('#cls-dl').innerHTML=Object.keys(CLASSES).map(k=>`<option value="${k}">`).join('');
+$('#race-dl').innerHTML=Object.keys(RACES).map(k=>`<option value="${k}">`).join('');
+
+/* onglet Règles */
+const xpTable=()=>`<table class="ft xpt"><thead><tr><th>Niveau</th><th>XP</th><th>Maîtrise</th></tr></thead><tbody>${XPT.map((x,i)=>`<tr><td>${i+1}</td><td>${x.toLocaleString('fr-FR')}</td><td>${sg(pbOf(i+1))}</td></tr>`).join('')}</tbody></table>`;
+function renderRules(){const q=norm($('#rQ').value).trim();const hit=t=>!q||norm(t).includes(q);
+  const sec=(title,body,open)=>`<details class="card rl"${open?' open':''}><summary><h2>${esc(title)}</h2></summary>${body}</details>`;
+  let h=RULES.filter(([t,b])=>hit(t+' '+b)).map(([t,b])=>sec(t,b.split('\n\n').map(p=>p==='[[XP]]'?xpTable():`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join(''),!!q)).join('');
+  const cl=Object.entries(CLASSES).filter(([n,K])=>hit(n+' '+K.sum+' '+(FEATS[n]||[]).map(f=>f[1]+' '+f[2]).join(' ')));
+  if(cl.length)h+=sec('Les classes',cl.map(([n,K])=>`<details class="sub"${q?' open':''}><summary><b>${n}</b> <span class="muted">d${K.hd} · ${K.sv.map(k=>AB_N[k]).join('/')}${K.cast?' · magie '+AB_N[K.cast.ab]:''}</span></summary><p>${esc(K.sum)}</p><p class="muted">${esc(K.arm)}</p><table class="ft"><tbody>${(FEATS[n]||[]).filter(f=>hit(n+' '+f[1]+' '+f[2])||hit(n)).map(f=>`<tr><td>${f[0]}</td><td><b>${esc(f[1])}</b><br>${esc(f[2])}</td></tr>`).join('')}</tbody></table></details>`).join(''),!!q);
+  const rc=Object.entries(RACES).filter(([n,R])=>hit(n+' '+R.t));
+  if(rc.length)h+=sec('Les races',rc.map(([n,R])=>`<p><b>${n}</b> — ${Object.entries(R.b).map(([k,v])=>AB_N[k]+' +'+v).join(', ')}. ${esc(R.t)}</p>`).join(''),!!q);
+  const cf=$('#rC').value,lf=$('#rL').value;
+  const sp=SPELLS.filter(x=>(!cf||x.k.includes(cf))&&(lf===''||x.l===+lf)&&hit(x.n+' '+x.x+' '+x.e));
+  $('#rules').innerHTML=h;
+  $('#rSp').innerHTML=sp.map(x=>`<details class="sub"><summary><b>${esc(x.n)}</b> <span class="muted">${x.l?'niv. '+x.l:'mineur'} · ${esc(x.e)}${x.c?' · C':''}${x.r?' · R':''}</span></summary>${spellHtml(x)}</details>`).join('')||'<p class="muted">Aucun sort trouvé.</p>';
+  $('#rSpD').open=!!q&&sp.length>0;$('#rSpN').textContent=`${sp.length} sort${sp.length>1?'s':''}`}
+$('#rC').innerHTML='<option value="">Toutes les classes</option>'+Object.entries(CLASS_LETTER).map(([n,l])=>`<option value="${l}">${n}</option>`).join('');
+$('#rL').innerHTML='<option value="">Tous les niveaux</option><option value="0">Sorts mineurs</option>'+[1,2,3,4,5,6,7,8,9].map(l=>`<option value="${l}">Niveau ${l}</option>`).join('');
+for(const id of ['#rQ','#rC','#rL'])$(id).addEventListener('input',renderRules);
+
 function note(t){S.story.push({r:'note',t});save();renderFeed()}
 $('#srB').onclick=()=>{const c=C();if(c.hdLeft<1){$('#restMsg').textContent="Plus de dés de vie : il faut un repos long.";return}
-  const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(0,r.tot),b=c.hp;c.hp=Math.min(c.hpMax,c.hp+g);c.hdLeft--;
+  const r=rollF(`1d${c.hd}${sg(mod(c.ab.con))}`),g=Math.max(0,r.tot),b=c.hp;c.hp=Math.min(c.hpMax,c.hp+g);c.hdLeft--;if(castOf(c).t==='pact')c.slotsUsed=[];
   record('Repos court (dé de vie)',r);go('sheet');$('#restMsg').textContent=`Repos court : +${c.hp-b} PV.`;renderSheet();
   note(`Repos court d'une heure : ${c.name} dépense un dé de vie et récupère ${c.hp-b} PV (${c.hp}/${c.hpMax}).`);renderTop()};
 $('#lrB').onclick=()=>{const c=C();c.hp=c.hpMax;c.hdLeft=c.lvl;c.slotsUsed=[];save();$('#restMsg').textContent='Repos long : PV, dés de vie et emplacements de sorts restaurés.';
@@ -403,6 +434,10 @@ Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).
 Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a,c))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
 Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))})`).join(', ')}.
 Inventaire : ${c.items.join(' ; ')}.
+Jets de sauvegarde : ${AB.map(([k,,a])=>`${a} ${sg(svB(c,k))}`).join(', ')}.
+Aptitudes de classe : ${(FEATS[c.cls]||[]).filter(f=>f[0]<=c.lvl).map(f=>f[1]).join(', ')||'voir capacités'}.${(()=>{const st=spellStats(c);return st?`
+Magie : ${AB_N[st.ab]}, DD des sorts ${st.dc}, attaque de sort ${sg(st.atk)}. Sorts : ${c.spells.join(', ')||'aucun'}.`:c.spells.length?`
+Sorts : ${c.spells.join(', ')}.`:''})()}
 États : ${c.conds.length?c.conds.join(', '):'aucun'}.${c.hp<=0?(c.dead?' MORT.':c.stable?' Inconscient mais STABLE.':` INCONSCIENT, jets contre la mort : ${c.ds.s} réussite(s), ${c.ds.f} échec(s).`):''}
 Capacités : ${c.feats.replace(/\n/g,' ')}${sm.length?`
 Emplacements de sorts restants : ${sm.map((n,l)=>`niv. ${l+1} ${n-Math.min(n,c.slotsUsed[l]||0)}/${n}`).join(', ')}.`:''}`;
@@ -444,6 +479,7 @@ RÈGLES DE MJ :
 - DÉS DE LA TABLE : les joueurs ont souvent leurs fiches papier et leurs vrais dés. Un jet marqué « dés de la table » donne le total annoncé par le joueur : accepte-le tel quel.
 - PROJECTEUR : veille à ce que chaque joueur ait sa part. Si des héros sont signalés « en retrait », offre-leur une occasion d'agir (un PNJ qui s'adresse à eux, un détail que seul leur héros remarque, une question directe).
 - Hors combat, termine souvent en demandant à tout le groupe ce qu'il fait, et pas toujours au même héros.
+- RÈGLES 5e : applique les règles officielles (SRD 5.1). Un héros ne lance que les sorts de sa fiche, en dépensant un emplacement du bon niveau (sauf sorts mineurs) ; respecte la concentration, les DD de sorts et les sauvegardes de la fiche, et les aptitudes de classe de son niveau (Rage, Attaque sournoise, Châtiment divin, Second souffle, Forme sauvage…). Pour un sort qui force une sauvegarde, demande le jet de sauvegarde de l'ennemi toi-même ; pour une attaque de sort, demande au héros son jet d'attaque avec son bonus d'attaque de sort.
 - Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
   user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
 ${S.party.map(h=>'— '+sheetText(h)).join('\n\n')}
@@ -695,7 +731,7 @@ $('#undoB').onclick=()=>{if(busy)return;let i=S.story.length-1;while(i>0&&S.stor
 $('#nR').innerHTML=Object.keys(RACES).map(r=>`<option>${r}</option>`).join('');
 $('#nC').innerHTML=Object.keys(CLASSES).map(r=>`<option>${r}</option>`).join('');
 function preview(){const c=buildChar($('#nN').value.trim(),$('#nR').value,$('#nC').value,'');
-  $('#nP').textContent=`PV ${c.hpMax} · CA ${c.ac} · `+AB.map(([k,,a])=>`${a} ${c.ab[k]}`).join(' · ')}
+  const K=CLASSES[c.cls];$('#nP').textContent=`${K.sum} PV ${c.hpMax} · CA ${c.ac} · `+AB.map(([k,,a])=>`${a} ${c.ab[k]}`).join(' · ')+(c.spells.length?` · Sorts : ${c.spells.join(', ')}`:'')}
 $('#newD').addEventListener('input',preview);$('#newD').addEventListener('change',preview);
 let newMode='new';
 function openNew(mode){if(busy)return;newMode=mode;$('#nN').value='';$('#nB').value='';$('#nL').value='';$('#nH').value='';$('#nA').value='';$('#nMore').hidden=mode!=='add';$('#nL').placeholder=mode==='add'?String(Math.max(...S.party.map(h=>h.lvl))):'1';$('#nR').value='Humain';$('#nC').value='Guerrier';
@@ -723,7 +759,7 @@ function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttri
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
 document.body.classList.toggle('big',!!SET.big);
-function renderAll(){renderSheet();renderJ();renderHist();renderFeed();renderMap()}
+function renderAll(){renderRules();renderSheet();renderJ();renderHist();renderFeed();renderMap()}
 renderAll();
 
 updNote();save();

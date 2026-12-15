@@ -227,3 +227,22 @@ dialog{max-height:90vh;overflow:auto}
 body.big #feed .gm,body.big #feed .me,body.big #feed .roll{font-size:21px}
 body.big #feed .fx span,body.big .check{font-size:18px}
 .whoRow[hidden],.pend[hidden],.addB[hidden]{display:none}
+
+/* règles et magie */
+.sv button{min-width:56px}
+.feats details,.sub{border-bottom:1px solid var(--line);padding:6px 0}
+.feats summary,.sub summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.feats p,.sub p{margin:6px 0}
+.spst{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px;font-size:15px}
+.spl{display:grid;gap:4px;margin-bottom:8px}
+.spl .chips{display:flex;flex-wrap:wrap;gap:6px}
+.spl .chip{min-height:36px;padding:4px 12px;border-radius:18px;font-size:15px}
+#regles{gap:12px}
+#regles:not([hidden]){display:grid}
+.rl>summary{cursor:pointer;list-style:none}.rl>summary::-webkit-details-marker{display:none}
+.rl>summary h2{display:inline;margin:0}.rl>summary h2::after{content:" ▾";color:var(--mute);font-size:.7em}
+.rl[open]>summary h2::after{content:" ▴"}
+.rl[open]>summary{margin-bottom:10px}
+.ft{width:100%;border-collapse:collapse;font-size:15px}.ft td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}.ft td:first-child{width:2.5em;color:var(--mute)}
+.small{font-size:13px}
+.xpt th{text-align:start;font-size:13px;color:var(--mute);padding:4px}.xpt td:first-child{width:auto;color:inherit}
