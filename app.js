@@ -1,3 +1,4 @@
+import {MONSTERS,monFind,monText,monMod} from './monsters.js';
 import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo,itemPrice,SHOP_BASE} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
@@ -338,6 +339,14 @@ $('#spDel').onclick=()=>{const c=C();c.spells=c.spells.filter(x=>x!==spOpen);sav
 $('#cls-dl').innerHTML=Object.keys(CLASSES).map(k=>`<option value="${k}">`).join('');
 $('#race-dl').innerHTML=Object.keys(RACES).map(k=>`<option value="${k}">`).join('');
 
+/* fiche de monstre façon bloc de statistiques */
+function monHtml(m){const AB=['FOR','DEX','CON','INT','SAG','CHA'];
+  return `<div class="statb"><p class="muted">${esc(m.t)} · FP ${m.fp} (${m.xp} XP)</p>
+  <p><b>CA</b> ${esc(m.ca)} · <b>PV</b> ${m.pv} (${esc(m.dv)}) · <b>Vitesse</b> ${esc(m.v)}</p>
+  <div class="sab">${m.ab.map((v,i)=>`<span><b>${AB[i]}</b>${v} (${monMod(v)})</span>`).join('')}</div>
+  ${m.d?`<p class="small">${esc(m.d)}</p>`:''}${m.tr?m.tr.map(t=>`<p>${fmtStat(t)}</p>`).join(''):''}
+  <h4>Actions</h4>${m.at.map(t=>`<p>${fmtStat(t)}</p>`).join('')}${m.sp?`<h4>Sorts</h4><p>${esc(m.sp)}</p>`:''}</div>`}
+const fmtStat=t=>{const i=t.indexOf(' : ');return i>0&&i<60?`<b><i>${esc(t.slice(0,i))}.</i></b> ${esc(t.slice(i+3))}`:esc(t)};
 /* onglet Règles */
 const xpTable=()=>`<table class="ft xpt"><thead><tr><th>Niveau</th><th>XP</th><th>Maîtrise</th></tr></thead><tbody>${XPT.map((x,i)=>`<tr><td>${i+1}</td><td>${x.toLocaleString('fr-FR')}</td><td>${sg(pbOf(i+1))}</td></tr>`).join('')}</tbody></table>`;
 function renderRules(){const q=norm($('#rQ').value).trim();const hit=t=>!q||norm(t).includes(q);
@@ -347,6 +356,8 @@ function renderRules(){const q=norm($('#rQ').value).trim();const hit=t=>!q||norm
   if(cl.length)h+=sec('Les classes',cl.map(([n,K])=>`<details class="sub"${q?' open':''}><summary><b>${n}</b> <span class="muted">d${K.hd} · ${K.sv.map(k=>AB_N[k]).join('/')}${K.cast?' · magie '+AB_N[K.cast.ab]:''}</span></summary><p>${esc(K.sum)}</p><p class="muted">${esc(K.arm)}</p><table class="ft"><tbody>${(FEATS[n]||[]).filter(f=>hit(n+' '+f[1]+' '+f[2])||hit(n)).map(f=>`<tr><td>${f[0]}</td><td><b>${esc(f[1])}</b><br>${esc(f[2])}</td></tr>`).join('')}</tbody></table></details>`).join(''),!!q);
   const rc=Object.entries(RACES).filter(([n,R])=>hit(n+' '+R.t));
   if(rc.length)h+=sec('Les races',rc.map(([n,R])=>`<p><b>${n}</b> — ${Object.entries(R.b).map(([k,v])=>AB_N[k]+' +'+v).join(', ')}. ${esc(R.t)}</p>`).join(''),!!q);
+  const mo=MONSTERS.filter(m=>hit(m.n+' '+m.t+' '+m.at.join(' ')+' '+(m.tr||[]).join(' ')+' '+(m.sp||'')));
+  if(mo.length)h+=sec('Le bestiaire',`<p class="muted">Monstres des règles 5e, rangés par facteur de puissance (FP). Le Maître du Jeu s'en sert pour les combats.</p>`+mo.map(m=>`<details class="sub"${q&&mo.length<4?' open':''}><summary><b>${esc(m.n)}</b> <span class="muted">FP ${m.fp} · CA ${esc(String(m.ca).split(' ')[0])} · PV ${m.pv}</span></summary>${monHtml(m)}</details>`).join(''),!!q);
   const cf=$('#rC').value,lf=$('#rL').value;
   const sp=SPELLS.filter(x=>(!cf||x.k.includes(cf))&&(lf===''||x.l===+lf)&&hit(x.n+' '+x.x+' '+x.e));
   $('#rules').innerHTML=h;
@@ -520,6 +531,7 @@ RÈGLES DE MJ :
 - "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
 - Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 2 à 4 phrases ; Moyen : 1 ou 2 courts paragraphes ; Long : 3 paragraphes au plus), sujets à éviter.
 - En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
+- BESTIAIRE : pour tout combat, choisis de préférence des monstres du BESTIAIRE ci-dessous, adaptés au niveau du groupe (FP total raisonnable), et mets son nom exact dans "monster" de chaque ennemi (ex. name « Goule A », monster « Goule »). Utilise exactement ses PV, sa CA, ses attaques (bonus, dégâts, DD), ses capacités et ses sorts : les fiches complètes des monstres en combat te sont données à chaque tour. Joue-les selon leur nature (un gobelin fuit, un zombie avance sans peur, un mage garde ses distances). Un monstre absent du bestiaire (créature propre à l'histoire) reste possible : "monster" vide, statistiques cohérentes avec les règles 5e. L'XP d'un monstre vaincu est celle de sa fiche.
 - PLAN DE COMBAT : au début de chaque combat, dessine le terrain dans "combat.obstacles" avec des rectangles (x, y = coin haut gauche, w, h = largeur et hauteur en cases) qui correspondent à la scène décrite : murs d'une pièce, piliers, tables, arbres, rochers, eau, broussailles, feu, fosses, portes. Laisse des passages et de la place pour manœuvrer ; 4 à 12 rectangles suffisent. Ensuite, renvoie une liste vide si le terrain ne change pas, ou la liste COMPLÈTE si quelque chose change (mur détruit, feu qui se propage). Applique les effets : mur, rocher, arbre, colonne, fosse infranchissables ; meuble, broussailles, eau, feu = terrain difficile (chaque case coûte 3 m) ; abri partiel +2 CA et JS DEX, trois quarts +5, total = impossible à cibler ; un mur bloque la ligne de vue ; le feu inflige 1d10.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
@@ -533,7 +545,9 @@ RÈGLES DE MJ :
 - OBJETS ET RESSOURCES : avant de résoudre une action, vérifie dans la fiche du héros qu'il a bien ce qu'il utilise (inventaire, armes, sorts, emplacements de sorts, pièces). S'il veut se servir d'un objet qu'il n'a pas (potion, corde, torche, outils de voleur, flèches…), dis-le-lui en une phrase et laisse-le choisir autre chose ou improviser avec ce qui l'entoure ; un objet banal présent dans la scène peut servir. Les descriptions entre crochets dans l'inventaire font foi (effets, charges). Un objet consommé ou perdu (potion bue, torche brûlée, flèches tirées, corde abandonnée, charge dépensée) est retiré avec "items_remove" ; une dépense d'argent passe par "gold" négatif.
 - MARCHAND : quand les héros entrent chez un marchand, rencontrent un colporteur ou veulent acheter quelque chose, ouvre la boutique dans "shop" : open true, "name" (ex. « Forge de Brann »), "desc" (une phrase : le marchand et son humeur) et "items" : 6 à 15 articles cohérents avec le lieu et le marchand, prix en po selon les règles 5e (0.1 = 1 pa, 0.01 = 1 pc), "qty" (-1 si stock illimité) et "desc" (effet en jeu en une phrase). Ensuite, renvoie "items" vide tant que le stock ne change pas, ou la liste COMPLÈTE si tu changes le stock ou les prix (marchandage réussi, réassort). Les joueurs achètent et vendent eux-mêmes dans l'onglet Marchand : l'application gère l'argent et l'inventaire et te le signale ; ne refais pas ces transactions dans "heroes". Quand les héros quittent la boutique, mets open false. Hors boutique : open false, name "", desc "", items [].
 - RÈGLES 5e : applique les règles officielles (SRD 5.1). Un héros ne lance que les sorts de sa fiche, en dépensant un emplacement du bon niveau (sauf sorts mineurs) ; respecte la concentration, les DD de sorts et les sauvegardes de la fiche, et les aptitudes de classe de son niveau (Rage, Attaque sournoise, Châtiment divin, Second souffle, Forme sauvage…). Pour un sort qui force une sauvegarde, demande le jet de sauvegarde de l'ennemi toi-même ; pour une attaque de sort, demande au héros son jet d'attaque avec son bonus d'attaque de sort.
-- Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
+- Narration : **gras** permis, paragraphes séparés par une ligne vide.
+
+BESTIAIRE (nom, FP, XP, CA, PV) : ${MONSTERS.map(m=>`${m.n} (FP ${m.fp}, ${m.xp} XP, CA ${parseInt(m.ca)}, PV ${m.pv})`).join(' ; ')}.`,
   user:`GROUPE (${S.party.length} héros). Héros qui viennent d'agir : ${lastActors()||C().name}.${quietText()}
 ${S.party.map(h=>'— '+sheetText(h)).join('\n\n')}
 
@@ -592,7 +606,7 @@ function updateCombat(cb){
     for(let x=x0;x<Math.min(GW,x0+w);x++)for(let y=y0;y<Math.min(GH,y0+h);y++)O[x+','+y]=o.type}S.combat.obs=O}
   if(!S.combat.obs)S.combat.obs={};
   S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
-  S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0),conds:[].concat(e.conditions||[]).filter(x=>typeof x==='string').slice(0,8)}));
+  S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),...(()=>{const m=monFind(e.monster)||monFind(e.name);return {monster:m?m.n:'',hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||(m?m.pv:1))),ac:Math.round(+e.ac||(m?parseInt(m.ca):10))}})(),init:Math.round(+e.init||0),conds:[].concat(e.conditions||[]).filter(x=>typeof x==='string').slice(0,8)}));
   const P=S.combat.pos=S.combat.pos||{};const cl=v=>(n,m)=>Math.max(0,Math.min(m-1,Math.round(+n||0)));const cx=cl(),cy=cl();
   for(const e of [].concat(cb.enemies||[]))if(e&&e.name&&(e.x||e.y))P[e.name]=[cx(e.x,GW),cy(e.y,GH)];
   for(const h of [].concat(cb.heroes_pos||[])){const hh=heroBy(h&&h.name);if(hh&&(h.x||h.y))P[hh.name]=[cx(h.x,GW),cy(h.y,GH)]}
@@ -615,7 +629,8 @@ function obsText(){const O=S.combat.obs||{};if(!Object.keys(O).length)return 'TE
 function combatText(){
   if(!S.combat.active)return 'COMBAT : aucun en cours.';
   const P=S.combat.pos||{};
-  return `${obsText()}
+  const ms=[...new Set(S.combat.enemies.map(e=>(monFind(e.monster)||monFind(e.name)||{}).n).filter(Boolean))].map(n=>monFind(n));
+  return `${ms.length?'FICHES DES MONSTRES EN COMBAT (applique-les exactement) :\n'+ms.map(monText).join('\n')+'\n':''}${obsText()}
 COMBAT EN COURS, round ${S.combat.round}${S.combat.turn?`, au tour de ${S.combat.turn}`:''}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.conds&&x.conds.length?', états : '+x.conds.join('/'):''}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
 }
 let pick=null;
@@ -657,7 +672,7 @@ function renderCombat(){
   renderCombatPage();
 }
 function renderCombatPage(){const box=$('#cbBody');if(!box)return;
-  const addForm=`<form class="card tight" id="foeF"><h3>Ajouter un ennemi</h3><div class="foeg"><input id="fN" placeholder="Nom (ex. Gobelin 1)" required aria-label="Nom de l'ennemi"><input id="fH" type="number" min="1" placeholder="PV" aria-label="PV"><input id="fA" type="number" min="1" placeholder="CA" aria-label="CA"><input id="fI" type="number" placeholder="Init." aria-label="Initiative (vide = d20)"><button>Ajouter</button></div><p class="muted small">Initiative vide : l'application lance 1d20.</p></form>`;
+  const addForm=`<form class="card tight" id="foeF"><h3>Ajouter un ennemi</h3><div class="foeg"><input id="fN" list="mon-dl" placeholder="Nom (ex. Gobelin 1)" required aria-label="Nom de l'ennemi"><datalist id="mon-dl">${MONSTERS.map(m=>`<option value="${esc(m.n)}">FP ${m.fp}</option>`).join('')}</datalist><input id="fH" type="number" min="1" placeholder="PV" aria-label="PV"><input id="fA" type="number" min="1" placeholder="CA" aria-label="CA"><input id="fI" type="number" placeholder="Init." aria-label="Initiative (vide = d20)"><button>Ajouter</button></div><p class="muted small">Choisissez un monstre du bestiaire : PV et CA se remplissent seuls. Initiative vide : 1d20 + DEX.</p></form>`;
   if(!S.combat.active){box.innerHTML=`<div class="card"><h2>Aucun combat en cours</h2><p>Quand un combat éclate, le Maître du Jeu l'ouvre ici tout seul : ordre d'initiative, tour en cours, PV de chacun, états et plateau. Toute la table peut le suivre.</p><p class="muted">Vous pouvez aussi suivre un combat à la main, par exemple quand vous jouez une scène sans l'IA.</p><button class="pri" id="cbStart">Commencer un combat</button></div>`;return}
   const t=turnOf(),up=upcoming();
   const det=x=>{if(selC!==x.n)return '';const h=x.hero?heroBy(x.n):null;const cs=x.conds||[];
@@ -665,7 +680,7 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
     <div class="row"><label class="lab">Initiative <input id="cdIni" type="number" value="${x.init}" style="width:80px"></label>${h?'':`<label class="lab">CA <input id="cdAc" type="number" value="${x.ac}" style="width:80px"></label>`}<button data-csave="1">Enregistrer</button></div>
     <div class="chips">${cs.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-crm="${i}" aria-label="Retirer ${esc(k)}">✕</button></span>`).join('')||'<span class="muted small">Aucun état</span>'}</div>
     <div class="row"><select id="cdCond" style="flex:1" aria-label="État">${CONDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button data-cadd="1">Ajouter l'état</button></div>
-    <div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
+    ${!h&&monOf(x.n)?`<details class="mfich"><summary>Fiche du monstre : ${esc(monOf(x.n).n)}</summary>${monHtml(monOf(x.n))}</details>`:''}<div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
   const log=S.story.slice(S.combat.start||0).filter(m=>!m.h).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${m.who&&!m.t.startsWith(m.who)?esc(m.who)+' : ':''}${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
   box.innerHTML=`<div class="card cbnow">
       <div class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></div>
@@ -769,13 +784,14 @@ $('#shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.dataset.hag){const it=S.shop.items[+b.dataset.hag];if(it){go('adv');send(`${c.name} marchande le prix de ${it.name} (${fmtPrice(it.price)}).`)}return}
   if(b.id==='shClose'){ask('Quitter la boutique ?','La page Marchand se ferme ; le Maître du Jeu en sera informé.',()=>{S.shop={open:false,name:'',desc:'',items:[]};shopNote('Les héros quittent la boutique.')});return}
 });
+const monOf=n=>{const e=S.combat.enemies.find(o=>o.name===n);return e&&(monFind(e.monster)||monFind(e.name))};
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
 $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefault();const v=$('#aX').value.trim(),t=turnOf();if(v&&t&&t.hero)send(nameLead(v)?v:`${t.n} : ${v}`);return}
   if(e.target.id!=='foeF')return;e.preventDefault();
   let n=$('#fN').value.trim();if(!n)return;let k=2;const base=n;while(order().some(x=>x.n===n))n=base+' '+k++;
-  const hp=Math.max(1,+$('#fH').value||10),ac=Math.max(1,+$('#fA').value||12),iv=$('#fI').value===''?rollF('1d20').tot:+$('#fI').value;
-  S.combat.enemies.push({name:n,hp,hpMax:hp,ac,init:iv,conds:[]});const P=S.combat.pos;const used=new Set(Object.values(P).map(p=>p.join()));
+  const mo=monFind(n);const hp=Math.max(1,+$('#fH').value||(mo?mo.pv:10)),ac=Math.max(1,+$('#fA').value||(mo?parseInt(mo.ca):12)),iv=$('#fI').value===''?rollF('1d20'+(mo?sg(Math.floor((mo.ab[1]-10)/2)):'')).tot:+$('#fI').value;
+  S.combat.enemies.push({name:n,monster:mo?mo.n:'',hp,hpMax:hp,ac,init:iv,conds:[]});const P=S.combat.pos;const used=new Set(Object.values(P).map(p=>p.join()));
   for(let y=0;y<GH&&!P[n];y++)for(let x=GW-2;x>=0;x--)if(!used.has(x+','+y)){P[n]=[x,y];break}
   cNote(`${n} entre dans le combat (PV ${hp}, CA ${ac}, initiative ${iv}).`)});
 $('#combat').addEventListener('change',e=>{if(e.target.id==='terrT'){terrain=e.target.value}});
@@ -850,7 +866,7 @@ const SCHEMA=obj({
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
   heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},item_notes:{type:'array',items:obj({name:str,text:str})},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
-  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,monster:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
   lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},

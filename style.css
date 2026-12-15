@@ -445,3 +445,12 @@ nav button.alert-shop::after{content:" 💰"}
 .shp small{font:400 .75em system-ui,sans-serif;color:var(--muted,#888)}
 .shb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.shl li{grid-template-columns:minmax(0,1fr) auto}.shb{grid-column:1/-1;justify-content:stretch}.shb button{flex:1}}
+/* bestiaire */
+.statb{border-top:2px solid var(--blood,#b8261f);padding-top:6px}
+.statb p{margin:.35em 0}
+.statb h4{font:700 .95em Cinzel,serif;color:var(--blood,#b8261f);border-bottom:1px solid var(--line);margin:.8em 0 .3em}
+.sab{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center;margin:6px 0;font-size:.9em}
+.sab span{display:grid}
+@media (max-width:420px){.sab{grid-template-columns:repeat(3,1fr)}}
+.mfich{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel)}
+.mfich summary{cursor:pointer;font-weight:700}
