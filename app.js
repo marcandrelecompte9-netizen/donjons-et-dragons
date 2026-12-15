@@ -781,18 +781,26 @@ function castSpell(h,sp,lvl,tg,zone){const x=spellBy(sp)||{l:+lvl||0,c:0};lvl=x.
 const fpNum=f=>String(f).includes('/')?1/+String(f).split('/')[1]:+f;
 function wsBeasts(c){const L=c.lvl,mx=L>=8?1:L>=4?.5:.25;return MONSTERS.filter(m=>/^Bête/.test(m.t)&&fpNum(m.fp)<=mx&&(L>=8||!/vol/.test(m.v))&&(L>=4||!/nage/.test(m.v)))}
 const beastAtks=c=>{const m=c.ws&&monFind(c.ws.n);return m?m.at.filter(a=>/\+\d/.test(a)):[]};
-function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const R=pick&&!placing?reach(pick):{};const PV=new Set(placing?placeCells():[]);
-  const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;
-    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}, PV ${x.hp} sur ${x.hpMax}${x.conds&&x.conds.length?', '+esc(x.conds.join(', ')):''}">${h&&h.img?`<img src="${h.img}" alt="">`:`<span>${esc(initials(x.n))}</span>`}<i class="thp" style="width:${hpPct(x)}%"></i>${x.conds&&x.conds.length?'<b class="tcd"></b>':''}</button>`}).join('');
+const hpc=p=>p>50?'ok':p>25?'mid':'low';
+let lastHp={};
+/* ligne de visée : du héros dont c'est le tour vers sa cible */
+function aimSvg(){const P=S.combat.pos||{},t=turnOf();if(!t||!t.hero||placing)return '';const want=actSel&&actSel.h===t.n&&actSel.t;
+  const tg=want&&P[want]&&want!==t.n?want:(S.combat.enemies.find(e=>e.hp>0&&P[e.name])||{}).name;
+  const a=P[t.n],b=tg&&P[tg];if(!a||!b)return '';const d=distM(a,b),c=coverBetween(a,b);const x1=a[0]+.5,y1=a[1]+.5,x2=b[0]+.5,y2=b[1]+.5;
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="aim${c==='total'?' blk':''}"/><text x="${(x1+x2)/2}" y="${(y1+y2)/2-.3}" class="aimt">${String(d).replace('.',',')} m${c?' · abri '+c:''}</text>`}
+function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const tt=turnOf();const auto=!pick&&!placing&&!terrain&&tt&&tt.hero&&tt.hp>0;const R=pick&&!placing?reach(pick):auto?reach(tt.n):{};const PV=new Set(placing?placeCells():[]);
+  const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;const pc=hpPct(x),was=lastHp[x.n],dh=was!=null?x.hp-was:0;
+    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}${dh<0?' hit':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1};--hp:${pc}" data-hc="${hpc(pc)}" data-tok="${esc(x.n)}" title="${esc(x.n)} · PV ${x.hp}/${x.hpMax}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}, PV ${x.hp} sur ${x.hpMax}${x.conds&&x.conds.length?', '+esc(x.conds.join(', ')):''}">${h&&h.img?`<img src="${h.img}" alt="">`:`<span>${esc(initials(x.n))}</span>`}${x.hp<=0&&!x.hero?'<em class="skull">☠</em>':''}${x.conds&&x.conds.length?'<b class="tcd"></b>':''}${dh?`<strong class="dmgf ${dh<0?'neg':'pos'}">${dh>0?'+':''}${dh}</strong>`:''}</button>`}).join('');
+  for(const x of order())lastHp[x.n]=x.hp;
   const cells=Array.from({length:GW*GH},(_,i)=>{const x=i%GW,y=Math.floor(i/GW),t=obAt(x,y),k=x+','+y;
-    const z=zoneAt(x,y);return `<span class="cell${t?' ob ob-'+t:''}${R[k]!=null?' rch':''}${z?' zn zn-'+z.tp:''}${PV.has(k)?' zprev':''}" style="grid-column:${x+1};grid-row:${y+1}" data-cell="${k}"${t||z?` title="${esc([t&&OBST[t].n,z&&z.sp].filter(Boolean).join(' · '))}"`:''}></span>`}).join('');
+    const z=zoneAt(x,y);return `<span class="cell${t?' ob ob-'+t:''}${R[k]!=null?(auto?' rch2':' rch'):''}${z?' zn zn-'+z.tp:''}${PV.has(k)?' zprev':''}" style="grid-column:${x+1};grid-row:${y+1}" data-cell="${k}"${t||z?` title="${esc([t&&OBST[t].n,z&&z.sp].filter(Boolean).join(' · '))}"`:''}></span>`}).join('');
   const zl=(S.combat.zones||[]).map(z=>`<span><i class="zn zn-${z.tp}"></i>${esc(z.sp)}${z.by?` (${esc(z.by)}${z.conc?', concentration':''})`:''}${heroBy(z.by)||!z.by?`<button class="x" data-zend="${z.id}" aria-label="Retirer ${esc(z.sp)}">✕</button>`:''}</span>`).join('');
   const used=[...new Set(Object.values(S.combat.obs||{}))];
-  const legend=used.length?`<div class="oleg">${used.map(t=>`<span><i class="ob ob-${t}"></i>${esc(OBST[t].n)}${OBST[t].b?' · infranchissable':OBST[t].d?' · terrain difficile':''}${OBST[t].c?' · abri '+OBST[t].c:''}</span>`).join('')}</div>`:'';
+  const legend=used.length?`<details class="oleg-d"><summary>Légende du terrain</summary><div class="oleg">${used.map(t=>`<span><i class="ob ob-${t}"></i>${esc(OBST[t].n)}${OBST[t].b?' · infranchissable':OBST[t].d?' · terrain difficile':''}${OBST[t].c?' · abri '+OBST[t].c:''}</span>`).join('')}</div></details>`:'';
   const tools=`<div class="ttool"><button id="terrB" aria-pressed="${!!terrain}">${terrain?'Terminer le terrain':'Modifier le terrain'}</button>${terrain?`<select id="terrT" aria-label="Obstacle à poser">${Object.entries(OBST).map(([k,o])=>`<option value="${k}"${terrain===k?' selected':''}>${esc(o.n)}</option>`).join('')}<option value="x"${terrain==='x'?' selected':''}>Effacer</option></select>`:''}</div>`;
-  const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : cases vertes = à sa portée ce tour.`:'Touchez un pion pour le déplacer (1 case = 1,5 m).';
+  const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : touchez une case verte pour le déplacer (portée de ce tour).`:auto?`Cases vertes : où ${esc(tt.n)} peut aller ce tour. Touchez son pion, puis une case.`:'Touchez un pion pour le déplacer (1 case = 1,5 m).';
   const plc=placing?`<div class="plc"><b>${esc(placing.sp)}</b> : ${placing.d.s==='wall'?(placing.a?(placing.b?'touchez une autre case pour déplacer la fin du mur.':'touchez la case où le mur se termine.'):'touchez la case où le mur commence.'):placing.d.s==='aura'?'la zone entoure le lanceur.':placing.d.s==='cone'||placing.d.s==='line'?'touchez une case dans la direction visée.':'touchez la case visée (centre de la zone).'}${placeReady()?` <span class="muted">Touchés : ${esc(placeHits().join(', ')||'personne')}.</span>`:''}<div class="row"><button class="pri" id="plOk"${placeReady()?'':' disabled'}>Lancer le sort</button><button id="plNo">Annuler</button></div></div>`:'';
-  return `${plc}<div class="board${terrain?' edit':''}${placing?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>${zl?`<div class="oleg zleg">${zl}</div>`:''}${legend}<p class="muted small">${help}</p>${tools}`}
+  return `${plc}<div class="board${terrain?' edit':''}${placing?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}<svg class="blines" viewBox="0 0 ${GW} ${GH}" preserveAspectRatio="none" aria-hidden="true">${aimSvg()}</svg></div>${zl?`<div class="oleg zleg">${zl}</div>`:''}${legend}<p class="muted small">${help}</p>${tools}`}
 let selC=null;
 function renderCombat(){
   // résumé dans l'onglet Aventure
@@ -813,25 +821,27 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
     <div class="row"><select id="cdCond" style="flex:1" aria-label="État">${CONDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button data-cadd="1">Ajouter l'état</button></div>
     ${!h&&monOf(x.n)?`<details class="mfich"><summary>Fiche du monstre : ${esc(monOf(x.n).n)}</summary>${monHtml(monOf(x.n))}</details>`:''}<div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
   const log=S.story.slice(S.combat.start||0).filter(m=>!m.h).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${m.who&&!m.t.startsWith(m.who)?esc(m.who)+' : ':''}${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
-  box.innerHTML=`<div class="card cbnow">
-      <div class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></div>
-      <div class="who">${t?`<span class="lab">Au tour de</span><b class="${t.hero?'hero':'foe'}">${esc(t.n)}</b><span class="muted">${t.hero?'Héros':'Ennemi'} · PV ${t.hp}/${t.hpMax} · CA ${t.ac}</span>`:`<span class="lab">Au tour de</span><b>—</b><span class="muted">Touchez « Tour suivant » pour commencer.</span>`}
-        ${up.length?`<span class="muted small">Ensuite : ${up.map(x=>esc(x.n)).join(', puis ')}</span>`:''}</div>
-      <div class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></div>
-    </div>
-    ${concHtml()}${S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:''}${gmCard()}${actPanel(t)}
-    <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
-    <div class="cbgrid">
-      <div class="card tight"><h3>Ordre d'initiative</h3>
-        <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}${x.ws?` <span class="muted">(${esc(x.ws)})</span>`:''}${x.conc?' 🔮':''}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
-      </div>
-      <div class="cs-col">
-        ${addForm}
-        <div class="card tight"><h3>Journal du combat</h3><ul class="clog">${log||'<li class="muted">Rien encore.</li>'}</ul></div>
-        <div class="row"><button id="cbFull">Plein écran</button><button id="endCbt">Fin du combat</button></div>
-      </div>
-    </div>`;
+  const sel=selC&&order().find(x=>x.n===selC);
+  const rib=`<div class="card crib"><div class="rib-h"><span class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></span>
+      <span class="rib-t">${t?`<span class="lab">Au tour de</span><b class="${t.hero?'hero':'foe'}">${esc(t.n)}</b>`:`<span class="lab">Initiative</span><span class="muted">Touchez « Tour suivant » pour commencer.</span>`}</span>
+      <span class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></span></div>
+    <div class="rib" id="rib">${order().map(x=>{const h=x.hero?heroBy(x.n):null,pc=hpPct(x),cs=(x.conds||[]).join(', ');
+      return `<button class="ri ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' sel':''}" data-csel="${esc(x.n)}" aria-pressed="${selC===x.n}"><span class="rav" style="--hp:${pc}" data-hc="${hpc(pc)}">${h&&h.img?`<img src="${h.img}" alt="">`:`<span>${esc(initials(x.n))}</span>`}<i class="rini" title="Initiative">${x.init}</i></span><span class="rn">${esc(x.n)}${x.conc?' 🔮':''}</span><span class="rhp">${x.hp<=0?(x.hero?'à terre':'☠ vaincu'):`${x.hp}/${x.hpMax} PV · CA ${x.ac}`}</span>${cs?`<span class="rcd">${esc(cs)}</span>`:''}</button>`}).join('')}</div></div>`;
+  const win=S.combat.enemies.length&&S.combat.enemies.every(e=>e.hp<=0)&&!busy?`<div class="card tight win"><h3>🏆 Tous les ennemis sont vaincus</h3><p class="muted small">Le Maître du Jeu peut conclure le combat et reprendre l'histoire.</p><button class="pri" data-act="win">Le Maître du Jeu conclut le combat</button></div>`:'';
+  const selCard=sel?`<div class="card tight seld"><div class="row" style="justify-content:space-between"><h3>${sel.hero?'🛡️':'👹'} ${esc(sel.n)}</h3><button class="x" data-csel="${esc(sel.n)}" aria-label="Fermer">✕</button></div>${det(sel)}</div>`:'';
+  box.innerHTML=`${rib}<div class="cbx">
+    <div class="cb-board"><div class="card tight"><div class="row" style="justify-content:space-between"><h3>Plateau</h3><button id="cbFull" class="small">⛶ Plein écran</button></div>${boardHtml()}</div></div>
+    <div class="cb-side">${concHtml()}${win}${gmCard()}${actPanel(t)}${selCard}</div>
+    <div class="cb-more">
+      <details class="card tight cbmore" data-k="log"${cbOpen.log?' open':''}><summary><h3>📜 Journal du combat</h3></summary><ul class="clog">${log||'<li class="muted">Rien encore.</li>'}</ul></details>
+      <details class="card tight cbmore" data-k="tools"${cbOpen.tools?' open':''}><summary><h3>⚙️ Ajouter un ennemi · fin du combat</h3></summary>${addForm.replace('<form class="card tight" id="foeF"><h3>Ajouter un ennemi</h3>','<form id="foeF">')}
+        <div class="row" style="margin-top:10px"><button id="endCbt">Fin du combat</button></div></details>
+    </div></div>`;
+  const cr=$('#rib .ri.cur');if(cr){const r=$('#rib');if(cr.offsetLeft<r.scrollLeft||cr.offsetLeft+cr.offsetWidth>r.scrollLeft+r.clientWidth)r.scrollLeft=cr.offsetLeft-r.clientWidth/2+cr.offsetWidth/2}
+  if(t&&t.n!==lastTurnN){lastTurnN=t.n;if(cr&&!calm())cr.classList.add('flash')}
 }
+let lastTurnN='',cbOpen={};
+$('#cbBody').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k)cbOpen[d.dataset.k]=d.open},true);
 /* dernier récit du Maître du Jeu, pour que l'écran de combat se suffise à lui-même */
 function gmCard(){const i=S.story.map(m=>m.r).lastIndexOf('gm');const m=S.story[i];
   if(busy)return `<div class="card tight cgm" aria-live="polite"><div class="who">Maître du Jeu</div><div class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`;
@@ -950,7 +960,7 @@ $('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefau
   for(let y=0;y<GH&&!P[n];y++)for(let x=GW-2;x>=0;x--)if(!used.has(x+','+y)){P[n]=[x,y];break}
   cNote(`${n} entre dans le combat (PV ${hp}, CA ${ac}, initiative ${iv}).`)});
 $('#combat').addEventListener('change',e=>{if(e.target.id==='terrT'){terrain=e.target.value}
-  if(['aW','aT','aL'].includes(e.target.id)){const t=turnOf();actSel={h:t&&t.n,w:($('#aW')||{}).value,t:($('#aT')||{}).value,l:($('#aL')||{}).value};if(e.target.id==='aW'){actSel.l='';renderCombatPage()}}});
+  if(['aW','aT','aL'].includes(e.target.id)){const t=turnOf();actSel={h:t&&t.n,w:($('#aW')||{}).value,t:($('#aT')||{}).value,l:($('#aL')||{}).value};if(e.target.id==='aW'){actSel.l='';renderCombatPage()}else{const sv=$('#cbBody .blines');if(sv)sv.innerHTML=aimSvg()}}});
 $('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&gmBtn(b))return;
   if(b&&b.id==='plNo'){placing=null;renderCombatPage();return}
   if(b&&b.id==='plOk'&&placeReady()){const h=heroBy(placing.by),cells=placeCells(),hits=placeHits(),p=placing;placing=null;if(h)castSpell(h,p.sp,p.lvl,'',{cells,hits});actSel={};renderCombatPage();return}
