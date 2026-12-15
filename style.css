@@ -425,3 +425,8 @@ body:not(.art) .artOnly,body.art .apiOnly{display:none!important}
 header{position:sticky;top:0;z-index:20}
 html{scroll-padding-top:var(--navh,60px)}
 @media print{header{position:static}}
+/* objets cliquables */
+.itn{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:start;cursor:pointer;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px;min-height:0}
+.itn:hover{color:var(--mist,inherit)}
+.itn.nodesc{text-decoration-style:solid;text-decoration-color:transparent}
+#itB p{margin:.4em 0}

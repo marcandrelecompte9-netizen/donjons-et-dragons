@@ -1,4 +1,4 @@
-import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N} from './rules.js';
+import {RACES,CLASSES,FEATS,SPELLS,RULES,CANTRIPS,KNOWN,slotMax,spellBy,CLASS_LETTER,XPT as _XPT,AB_N,itemInfo} from './rules.js';
 const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
@@ -253,7 +253,7 @@ function renderSheet(){
   $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}" aria-label="Valeur de ${n}"></div>`).join('');
   const PF=['○','●','◆'],PFN=['non maîtrisée','maîtrisée','expertise'];
   $('#sks').innerHTML=SK.map(([n,a])=>{const v=c.sk[n]||0;return`<button class="pf" data-skp="${esc(n)}" aria-label="${esc(n)} : ${PFN[v]}. Changer">${PF[v]}</button><button class="bn" data-rsk="${esc(n)}" aria-label="Lancer ${esc(n)}">${sg(skB(n,a))}</button><span>${esc(n)} <span class="muted small">(${AB.find(x=>x[0]===a)[2]})</span></span>`}).join('');
-  $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><b>${esc(w.n)}</b><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
+  $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]),dm=w.s?'':sg(m);return`<div class="wp"><span><button class="itn" data-wi="${i}"><b>${esc(w.n)}</b></button><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${dm}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
   $('#dsBox').innerHTML=c.hp>0?`<div class="dsmini"><span>Réussites <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.s?'ok':''}"></i>`).join('')}</span></span><span>Échecs <span class="dots">${[0,1,2].map(i=>`<i class="${i<c.ds.f?'ko':''}"></i>`).join('')}</span></span></div>`:dsHtml(c);
   $('#portrait').innerHTML=c.img?`<img src="${c.img}" alt="Portrait de ${esc(c.name)}">`:`<span>${esc(initials(c.name))}</span>`;$('#imgDel').hidden=!c.img;
   $('#conds').innerHTML=c.conds.length?c.conds.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-cd="${i}" aria-label="Retirer l'état ${esc(k)}">✕</button></span>`).join(''):'<span class="muted">Aucun état</span>';
@@ -262,7 +262,7 @@ function renderSheet(){
   renderClassCard(c);
   const sm=slotMax(c);$('#slotsCard').hidden=!sm.length&&!c.spells.length&&!castOf(c).ab;renderMagic(c);
   $('#slots').innerHTML=sm.map((n,l)=>n?`<div class="slr"><span>Niveau ${l+1}</span><span>${Array.from({length:n},(_,k)=>`<input type="checkbox" data-sl="${l}:${k}" aria-label="Emplacement de niveau ${l+1} utilisé" ${k<(c.slotsUsed[l]||0)?'checked':''}>`).join('')}</span><span class="muted">${n-Math.min(n,c.slotsUsed[l]||0)} / ${n}</span></div>`:'').join('');
-  $('#items').innerHTML=c.items.map((t,i)=>`<li><span>${esc(t)}</span><button class="x" data-it="${i}" aria-label="Retirer">✕</button></li>`).join('');
+  $('#items').innerHTML=c.items.map((t,i)=>`<li><button class="itn${itemDesc(c,t)?'':' nodesc'}" data-iv="${i}">${esc(t)}</button><button class="x" data-it="${i}" aria-label="Retirer">✕</button></li>`).join('');
   renderTop();
 }
 $('#sheet').addEventListener('input',e=>{const el=e.target;
@@ -283,9 +283,24 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.dataset.rsk){const n=b.dataset.rsk,a=SK.find(x=>x[0]===n)[1];record(n,rollF('1d20'+sg(skB(n,a)),advMode));go('dice')}
   if(b.dataset.wat){const w=c.weapons[+b.dataset.wat];record('Attaque : '+w.n,rollF('1d20'+sg(mod(c.ab[w.a])+pbOf(c.lvl)),advMode));go('dice')}
   if(b.dataset.wdg){const w=c.weapons[+b.dataset.wdg];const r=rollF(w.d+(w.s?'':sg(mod(c.ab[w.a]))));if(r){record('Dégâts : '+w.n,r);go('dice')}}
+  if(b.dataset.iv){openItem(c.items[+b.dataset.iv]);return}
+  if(b.dataset.wi){const w=c.weapons[+b.dataset.wi];openItem(w.n,`Attaque ${sg(mod(c.ab[w.a])+pbOf(c.lvl))} · Dégâts ${w.d}${w.s?'':sg(mod(c.ab[w.a]))}`);return}
   if(b.dataset.it){c.items.splice(+b.dataset.it,1);save();renderSheet()}
   if(b.dataset.cd){c.conds.splice(+b.dataset.cd,1);save();renderSheet()}
 });
+/* description d'un objet : note propre au héros (écrite par la table ou le MJ), sinon fiche SRD */
+const ikey=t=>norm(t).trim();
+function itemDesc(c,t){return (c.inotes||{})[ikey(t)]||(itemInfo(t)||{}).x||''}
+let itCur='';
+function openItem(t,extra){const c=C();itCur=t;const inf=itemInfo(t),note=(c.inotes||{})[ikey(t)]||'';
+  $('#itT').textContent=t;
+  $('#itB').innerHTML=(extra?`<p><b>${esc(extra)}</b></p>`:'')+(inf?`<p>${esc(inf.x)}</p>${inf.t.toLowerCase()!==t.toLowerCase()?`<p class="muted small">Fiche : ${esc(inf.t)} (règles 5e)</p>`:''}`:note?'':'<p class="muted">Pas encore de description pour cet objet.</p>');
+  $('#itN').value=note;$('#itAsk').disabled=busy;$('#itD').showModal()}
+$('#itN').addEventListener('input',()=>{const c=C();c.inotes=c.inotes||{};const v=$('#itN').value.trim();if(v)c.inotes[ikey(itCur)]=v;else delete c.inotes[ikey(itCur)];save()});
+$('#itD').addEventListener('close',()=>renderSheet());
+$('#itNo').onclick=()=>$('#itD').close();
+$('#itAsk').onclick=()=>{if(busy)return;if(!getKey()){$('#itD').close();openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}const c=C();$('#itD').close();
+  S.story.push({r:'note',h:1,t:`${c.name} examine son objet « ${itCur} ». Décris-le dans "item_notes" de ${c.name} (2 phrases au plus : apparence, effet en jeu, valeur ou origine si connue). Dans le récit, une seule phrase, sans faire avancer l'action ; garde la même scène et le même combat.`});save();go('adv');askGM()};
 function gainXp(n,fx,c=C()){
  c.xp=Math.max(0,(+c.xp||0)+n);if(n>0)fx.push({t:`+${n} XP`,c:'pos'});
   while(c.lvl<20&&c.xp>=XPT[c.lvl]){c.lvl++;const g=Math.max(1,c.hd/2+1+mod(c.ab.con)+((RACES[c.race]||{}).hp||0)+(c.cls==='Ensorceleur'?1:0));c.hpMax+=g;c.hp+=g;c.hdLeft++;
@@ -507,6 +522,7 @@ RÈGLES DE MJ :
 - PLAN DE COMBAT : au début de chaque combat, dessine le terrain dans "combat.obstacles" avec des rectangles (x, y = coin haut gauche, w, h = largeur et hauteur en cases) qui correspondent à la scène décrite : murs d'une pièce, piliers, tables, arbres, rochers, eau, broussailles, feu, fosses, portes. Laisse des passages et de la place pour manœuvrer ; 4 à 12 rectangles suffisent. Ensuite, renvoie une liste vide si le terrain ne change pas, ou la liste COMPLÈTE si quelque chose change (mur détruit, feu qui se propage). Applique les effets : mur, rocher, arbre, colonne, fosse infranchissables ; meuble, broussailles, eau, feu = terrain difficile (chaque case coûte 3 m) ; abri partiel +2 CA et JS DEX, trois quarts +5, total = impossible à cibler ; un mur bloque la ligne de vue ; le feu inflige 1d10.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
+- "heroes" : "item_notes" : quand un héros reçoit un objet magique, rare ou important pour l'histoire, décris-le en 1 ou 2 phrases (apparence, effet en jeu, charges) avec son nom exact ; vide pour l'équipement ordinaire.
 - "heroes" : "conditions_add" et "conditions_remove" pour les états 5e (À terre, Empoisonné, Effrayé, Charmé, Agrippé, Entravé, Aveuglé, Étourdi, Paralysé, Neutralisé, Invisible, Épuisé…). Applique leurs effets (avantage, désavantage) dans tes demandes de jets.
 - Un héros à 0 PV est inconscient : en combat, à son tour, demande-lui un jet contre la mort ("check" avec label "Jet contre la mort", dice "1d20", bonus 0, dc 10). L'application compte les réussites et les échecs ; un soin le relève.
 - TOUR DE TABLE : plusieurs joueurs peuvent annoncer leurs actions en même temps (plusieurs entrées « JOUEUR (nom) » à la suite). Résous-les toutes, dans un ordre logique, en donnant à chaque héros son moment. Un seul jet peut être demandé par réponse : raconte jusqu'à la première action incertaine, demande son jet, et garde les actions restantes pour les réponses suivantes (rappelle-les alors).
@@ -543,6 +559,7 @@ function heroFx(c,h,fx){
   const hp=Math.round(+h.hp||0);if(hp){const b=c.hp;c.hp=Math.max(0,Math.min(c.hpMax,c.hp+hp));fx.push({t:`${tag}${sg(c.hp-b)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0)fx.push({t:`${tag}inconscient !`,c:'neg'})}
   const g=Math.round(+h.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${tag}${sg(g)} po`,c:g<0?'neg':'pos'})}
   for(const it of [].concat(h.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:`${tag}objet : ${it}`,c:'pos'})}
+  for(const it of [].concat(h.item_notes||[]))if(it&&it.name&&it.text){c.inotes=c.inotes||{};c.inotes[ikey(it.name)]=String(it.text).slice(0,500)}
   for(const it of [].concat(h.items_remove||[]))if(typeof it==='string'&&it){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:`${tag}perdu : ${c.items[i]}`,c:'neg'});c.items.splice(i,1)}}
   const sm=slotMax(c);for(const l of [].concat(h.slots_used||[])){const k=Math.round(+l)-1;if(k>=0&&k<sm.length&&(c.slotsUsed[k]||0)<sm[k]){c.slotsUsed[k]=(c.slotsUsed[k]||0)+1;fx.push({t:`${tag}sort de niveau ${k+1}`})}}
   for(const k of [].concat(h.conditions_add||[])){const n=CONDS.find(x=>x.toLowerCase()===String(k).toLowerCase().trim())||String(k).trim();if(n&&!c.conds.includes(n)){c.conds.push(n);fx.push({t:`${tag}état : ${n}`,c:'neg'})}}
@@ -782,7 +799,7 @@ const SCHEMA=obj({
   narration:str,
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
-  heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
+  heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},item_notes:{type:'array',items:obj({name:str,text:str})},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
   combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
