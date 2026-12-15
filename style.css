@@ -16,18 +16,18 @@ button:disabled{opacity:.5;cursor:default}
 input,textarea,select{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
 textarea{resize:vertical}
 header{background:linear-gradient(180deg,#2c1f14,#19120c);color:#f2e8d6;border-bottom:3px solid #c9a227;box-shadow:0 2px 12px rgba(0,0,0,.25)}
-.hd{max-width:1100px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between}
+.hd{max-width:1440px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between}
 header h1{font-size:clamp(24px,5vw,36px);color:#fff}
 header .sub{color:#d8c49c;font-size:15px}
 .stat{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:15px}
 .hpbar{width:120px;height:10px;background:#3d3125;border-radius:6px;overflow:hidden}
 .hpbar i{display:block;height:100%;background:#ff5d52;transition:width .3s}
 .stat b{font-size:18px}
-nav{max-width:1100px;margin:auto;display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto}
+nav{max-width:1440px;margin:auto;display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto}
 nav button{background:transparent;border:0;border-radius:10px 10px 0 0;color:#d8c49c;padding:10px 16px;font-family:Cinzel,serif;font-weight:700;white-space:nowrap;flex:none}
 @media (max-width:480px){nav button{padding:10px 10px;font-size:14px}}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-main{max-width:1100px;margin:auto;padding:18px 16px 40px}
+main{max-width:1440px;margin:auto;padding:18px 16px 40px}
 section[hidden]{display:none}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .muted{color:var(--mute);font-size:15px}
@@ -98,7 +98,7 @@ dialog::backdrop{background:#0008}
 #live .muted{font-style:italic}
 dialog select{width:100%}
 /* groupe */
-.party{max-width:1100px;margin:auto;padding:10px 16px 0;display:flex;gap:8px;overflow-x:auto}
+.party{max-width:1440px;margin:auto;padding:10px 16px 0;display:flex;gap:8px;overflow-x:auto}
 .pc{flex:none;display:grid;gap:2px;text-align:start;background:#33261a;border:1px solid #5a4530;color:#f2e8d6;padding:8px 12px;min-width:150px}
 .pc small{color:#d8c49c;font-size:13px}
 .pc .hpbar{width:100%;height:6px}
@@ -646,3 +646,6 @@ mark{background:color-mix(in srgb,var(--gold) 35%,transparent);color:inherit;bor
 .blines .aimt{font:700 .42px "Alegreya Sans",sans-serif;fill:#fff;stroke:#2a1f14;stroke-width:.12px;paint-order:stroke;text-anchor:middle}
 @media (prefers-reduced-motion:reduce){.board .tok.cur,.board .tok.hit>span,.dmgf,.ri.flash{animation:none}}
 @media (max-width:560px){.cb-board>.card{padding:8px}.cb-board h3{padding-left:6px}}
+/* ordinateur : le récit garde une largeur de lecture confortable, le combat profite de tout l'écran */
+#adv{max-width:960px;margin-inline:auto}
+@media (min-width:1300px){.cbx{grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr)}}
