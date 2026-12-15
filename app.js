@@ -475,6 +475,7 @@ RÈGLES DE MJ :
 - "combat" : renvoie à chaque tour l'état du combat. "active" true pendant un combat ; liste chaque ennemi avec "hp" actuels, "hpMax", "ac" et "init" (son jet d'initiative, que tu tires une fois au début). Un ennemi vaincu reste avec hp 0. "round" commence à 1. Hors combat : active false, round 0, enemies []. Les initiatives des héros sont tirées par l'application et te sont données ; respecte l'ordre d'initiative et joue chaque ennemi à son tour.
 - "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
 - Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 1 paragraphe ; Moyen : 2 à 3 ; Long : 3 à 5), sujets à éviter.
+- En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
 - "heroes" : "conditions_add" et "conditions_remove" pour les états 5e (À terre, Empoisonné, Effrayé, Charmé, Agrippé, Entravé, Aveuglé, Étourdi, Paralysé, Neutralisé, Invisible, Épuisé…). Applique leurs effets (avantage, désavantage) dans tes demandes de jets.
@@ -535,8 +536,9 @@ function applyFx(o){
 function updateCombat(cb){
   const was=S.combat.active;
   if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{},pos:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
+  if(!was){S.combat.start=S.story.length;S.combat.turn=''}
   S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
-  S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0)}));
+  S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0),conds:[].concat(e.conditions||[]).filter(x=>typeof x==='string').slice(0,8)}));
   const P=S.combat.pos=S.combat.pos||{};const cl=v=>(n,m)=>Math.max(0,Math.min(m-1,Math.round(+n||0)));const cx=cl(),cy=cl();
   for(const e of [].concat(cb.enemies||[]))if(e&&e.name&&(e.x||e.y))P[e.name]=[cx(e.x,GW),cy(e.y,GH)];
   for(const h of [].concat(cb.heroes_pos||[])){const hh=heroBy(h&&h.name);if(hh&&(h.x||h.y))P[hh.name]=[cx(h.x,GW),cy(h.y,GH)]}
@@ -547,35 +549,97 @@ function updateCombat(cb){
   if(roll.length)S.story.push({r:'roll',t:'Initiative : '+roll.join(', ')});
 }
 function order(){
-  return [...S.party.map(h=>({n:h.name,hp:h.hp,hpMax:h.hpMax,ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex)})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0}))]
+  return [...S.party.map(h=>({n:h.name,hp:h.hp,hpMax:h.hpMax,ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex),conds:h.conds})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0,conds:e.conds||[]}))]
     .sort((a,b)=>b.init-a.init||b.dex-a.dex);
 }
 function combatText(){
   if(!S.combat.active)return 'COMBAT : aucun en cours.';
   const P=S.combat.pos||{};
-  return `COMBAT EN COURS, round ${S.combat.round}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
+  return `COMBAT EN COURS, round ${S.combat.round}${S.combat.turn?`, au tour de ${S.combat.turn}`:''}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.conds&&x.conds.length?', états : '+x.conds.join('/'):''}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
 }
 let pick=null;
 const initials=n=>String(n).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
-function renderCombat(){
-  const el=$('#cbt');if(!S.combat.active){el.hidden=true;return}
-  el.hidden=false;const P=S.combat.pos||{};const cur=C().name;
+const hpPct=x=>Math.max(0,Math.min(100,x.hp/Math.max(1,x.hpMax)*100));
+function turnOf(){const o=order();if(!o.length)return null;return o.find(x=>x.n===S.combat.turn)||null}
+function upcoming(){const o=order().filter(x=>x.hero||x.hp>0);const t=turnOf();if(!t)return o.slice(0,2);const i=o.findIndex(x=>x.n===t.n);return [1,2].map(k=>o[(i+k)%o.length]).filter(x=>x&&x.n!==t.n)}
+function stepTurn(dir){const o=order().filter(x=>x.hero?!heroBy(x.n).dead:x.hp>0);if(!o.length)return;let i=o.findIndex(x=>x.n===S.combat.turn);
+  if(i<0)i=dir>0?-1:0;let j=i+dir;if(j>=o.length){j=0;S.combat.round++}else if(j<0){j=o.length-1;S.combat.round=Math.max(1,S.combat.round-1)}
+  S.combat.turn=o[j].n;const h=heroBy(o[j].n);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed()}
+function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;
   const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;
-    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}"${h&&h.img?` data-img="1"`:''}>${h&&h.img?`<img src="${h.img}" alt="">`:esc(initials(x.n))}</button>`}).join('');
+    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}">${h&&h.img?`<img src="${h.img}" alt="">`:esc(initials(x.n))}</button>`}).join('');
   const cells=Array.from({length:GW*GH},(_,i)=>`<span class="cell" style="grid-column:${i%GW+1};grid-row:${Math.floor(i/GW)+1}" data-cell="${i%GW},${Math.floor(i/GW)}"></span>`).join('');
-  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Combat · round ${S.combat.round}</h3><button id="endCbt">Fin du combat</button></div>
-  <div class="board" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>
-  <p class="muted small">${pick?`Touchez une case pour déplacer ${esc(pick)}.`:'Touchez un pion puis une case pour le déplacer. Une case fait 1,5 m.'}</p>
-  <ol class="ini">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}</small></span><span class="hpbar"><i style="width:${Math.max(0,Math.min(100,x.hp/x.hpMax*100))}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></li>`).join('')}</ol>`;
+  return `<div class="board" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div><p class="muted small">${pick?`Touchez une case pour déplacer ${esc(pick)}.`:'Touchez un pion puis une case pour le déplacer. Une case fait 1,5 m.'}</p>`}
+let selC=null;
+function renderCombat(){
+  // résumé dans l'onglet Aventure
+  const el=$('#cbt');const nb=document.querySelector('nav button[data-t=combat]');if(nb)nb.classList.toggle('alert',!!S.combat.active);
+  if(!S.combat.active){el.hidden=true}else{el.hidden=false;const t=turnOf();
+    el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>⚔️ Combat · round ${S.combat.round}${t?` · au tour de ${esc(t.n)}`:''}</h3><button id="toCbt" class="pri">Écran de combat</button></div>
+    <div class="inis">${order().map(x=>`<span class="ic ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}"><b>${esc(x.n)}</b> ${x.hp}/${x.hpMax}<i style="width:${hpPct(x)}%"></i></span>`).join('')}</div>`}
+  renderCombatPage();
 }
-$('#cbt').addEventListener('click',e=>{
-  const t=e.target.closest('[data-tok]');if(t){pick=pick===t.dataset.tok?null:t.dataset.tok;renderCombat();return}
-  const c=e.target.closest('[data-cell]');if(c&&pick){const[x,y]=c.dataset.cell.split(',').map(Number);
+function renderCombatPage(){const box=$('#cbBody');if(!box)return;
+  const addForm=`<form class="card tight" id="foeF"><h3>Ajouter un ennemi</h3><div class="foeg"><input id="fN" placeholder="Nom (ex. Gobelin 1)" required aria-label="Nom de l'ennemi"><input id="fH" type="number" min="1" placeholder="PV" aria-label="PV"><input id="fA" type="number" min="1" placeholder="CA" aria-label="CA"><input id="fI" type="number" placeholder="Init." aria-label="Initiative (vide = d20)"><button>Ajouter</button></div><p class="muted small">Initiative vide : l'application lance 1d20.</p></form>`;
+  if(!S.combat.active){box.innerHTML=`<div class="card"><h2>Aucun combat en cours</h2><p>Quand un combat éclate, le Maître du Jeu l'ouvre ici tout seul : ordre d'initiative, tour en cours, PV de chacun, états et plateau. Toute la table peut le suivre.</p><p class="muted">Vous pouvez aussi suivre un combat à la main, par exemple quand vous jouez une scène sans l'IA.</p><button class="pri" id="cbStart">Commencer un combat</button></div>`;return}
+  const t=turnOf(),up=upcoming();
+  const det=x=>{if(selC!==x.n)return '';const h=x.hero?heroBy(x.n):null;const cs=x.conds||[];
+    return `<div class="cdet"><div class="row"><input id="cdAmt" type="number" min="1" value="1" aria-label="Quantité" style="width:80px"><button data-cdmg="1">Dégâts</button><button data-cheal="1">Soins</button></div>
+    <div class="row"><label class="lab">Initiative <input id="cdIni" type="number" value="${x.init}" style="width:80px"></label>${h?'':`<label class="lab">CA <input id="cdAc" type="number" value="${x.ac}" style="width:80px"></label>`}<button data-csave="1">Enregistrer</button></div>
+    <div class="chips">${cs.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-crm="${i}" aria-label="Retirer ${esc(k)}">✕</button></span>`).join('')||'<span class="muted small">Aucun état</span>'}</div>
+    <div class="row"><select id="cdCond" style="flex:1" aria-label="État">${CONDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button data-cadd="1">Ajouter l'état</button></div>
+    <div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
+  const log=S.story.slice(S.combat.start||0).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${esc(m.who||'')} : ${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
+  box.innerHTML=`<div class="card cbnow">
+      <div class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></div>
+      <div class="who">${t?`<span class="lab">Au tour de</span><b class="${t.hero?'hero':'foe'}">${esc(t.n)}</b><span class="muted">${t.hero?'Héros':'Ennemi'} · PV ${t.hp}/${t.hpMax} · CA ${t.ac}</span>`:`<span class="lab">Au tour de</span><b>—</b><span class="muted">Touchez « Tour suivant » pour commencer.</span>`}
+        ${up.length?`<span class="muted small">Ensuite : ${up.map(x=>esc(x.n)).join(', puis ')}</span>`:''}</div>
+      <div class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></div>
+    </div>
+    <div class="cbgrid">
+      <div class="card tight"><h3>Ordre d'initiative</h3><p class="muted small">Touchez un combattant pour modifier ses PV, ses états ou son initiative.</p>
+        <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
+      </div>
+      <div class="cs-col">
+        <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
+        ${addForm}
+        <div class="card tight"><h3>Journal du combat</h3><ul class="clog">${log||'<li class="muted">Rien encore.</li>'}</ul></div>
+        <div class="row"><button id="cbFull">Plein écran</button><button id="endCbt">Fin du combat</button></div>
+      </div>
+    </div>`;
+}
+function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
+$('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
+$('#combat').addEventListener('submit',e=>{if(e.target.id!=='foeF')return;e.preventDefault();
+  let n=$('#fN').value.trim();if(!n)return;let k=2;const base=n;while(order().some(x=>x.n===n))n=base+' '+k++;
+  const hp=Math.max(1,+$('#fH').value||10),ac=Math.max(1,+$('#fA').value||12),iv=$('#fI').value===''?rollF('1d20').tot:+$('#fI').value;
+  S.combat.enemies.push({name:n,hp,hpMax:hp,ac,init:iv,conds:[]});const P=S.combat.pos;const used=new Set(Object.values(P).map(p=>p.join()));
+  for(let y=0;y<GH&&!P[n];y++)for(let x=GW-2;x>=0;x--)if(!used.has(x+','+y)){P[n]=[x,y];break}
+  cNote(`${n} entre dans le combat (PV ${hp}, CA ${ac}, initiative ${iv}).`)});
+$('#combat').addEventListener('click',e=>{const b=e.target.closest('button');
+  const tk=e.target.closest('[data-tok]');if(tk){pick=pick===tk.dataset.tok?null:tk.dataset.tok;renderCombatPage();return}
+  const cl=e.target.closest('[data-cell]');if(cl&&pick){const[x,y]=cl.dataset.cell.split(',').map(Number);
     const taken=Object.entries(S.combat.pos).some(([n,p])=>n!==pick&&p[0]===x&&p[1]===y);
-    if(!taken){const o=S.combat.pos[pick];S.combat.pos[pick]=[x,y];const d=o?Math.max(Math.abs(o[0]-x),Math.abs(o[1]-y))*1.5:0;
-      S.story.push({r:'note',t:`${pick} se déplace en case ${x},${y}${d?` (${String(d).replace('.',',')} m)`:''}.`});pick=null;save();renderFeed()}return}
+    if(!taken){const o=S.combat.pos[pick];S.combat.pos[pick]=[x,y];const d=o?Math.max(Math.abs(o[0]-x),Math.abs(o[1]-y))*1.5:0;const who=pick;pick=null;
+      cNote(`${who} se déplace en case ${x},${y}${d?` (${String(d).replace('.',',')} m)`:''}.`)}return}
+  if(!b)return;
+  if(b.id==='cbStart'){S.combat={active:true,round:1,enemies:[],init:{},pos:{},start:S.story.length,turn:''};updateCombat({active:true,round:1,enemies:[],heroes_pos:[]});cNote('Début du combat. Ajoutez les ennemis ci-dessous.');return}
+  if(b.id==='cbNext'){stepTurn(1);return}
+  if(b.id==='cbPrev'){stepTurn(-1);return}
+  if(b.id==='cbFull'){const s=$('#combat');if(document.fullscreenElement)document.exitFullscreen();else if(s.requestFullscreen)s.requestFullscreen().catch(()=>{});return}
+  if(b.id==='endCbt'){if(busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme. Le Maître du Jeu en sera informé.',()=>{updateCombat(null);selC=null;save();renderFeed()});return}
+  if(b.dataset.csel){selC=selC===b.dataset.csel?null:b.dataset.csel;renderCombatPage();return}
+  const x=order().find(o=>o.n===selC);if(!x)return;const h=x.hero?heroBy(x.n):null,en=h?null:S.combat.enemies.find(o=>o.name===x.n);const tgt=h||en;
+  const amt=Math.max(0,+($('#cdAmt')||{}).value||0);
+  if(b.dataset.cdmg){let n=amt;if(h){const t=Math.min(+h.hpTmp||0,n);h.hpTmp=(+h.hpTmp||0)-t;n-=t}tgt.hp=Math.max(0,tgt.hp-n);cNote(`${x.n} subit ${amt} dégâts (PV ${tgt.hp}/${tgt.hpMax}).${tgt.hp<=0?(h?` ${x.n} tombe à 0 PV !`:` ${x.n} est vaincu.`):''}`);return}
+  if(b.dataset.cheal){tgt.hp=Math.min(tgt.hpMax,tgt.hp+amt);cNote(`${x.n} récupère ${amt} PV (PV ${tgt.hp}/${tgt.hpMax}).`);return}
+  if(b.dataset.csave){const iv=+$('#cdIni').value;if(h)S.combat.init[h.name]=iv;else{en.init=iv;const ac=+(($('#cdAc')||{}).value);if(ac>0)en.ac=ac}cNote(`${x.n} : initiative ${iv}${en?`, CA ${en.ac}`:''}.`);return}
+  if(b.dataset.cadd){const k=$('#cdCond').value;tgt.conds=tgt.conds||[];if(!tgt.conds.includes(k)){tgt.conds.push(k);cNote(`${x.n} est maintenant : ${k}.`)}return}
+  if(b.dataset.crm){const k=(tgt.conds||[]).splice(+b.dataset.crm,1)[0];if(k)cNote(`${x.n} n'est plus : ${k}.`);return}
+  if(b.dataset.cdel){S.combat.enemies=S.combat.enemies.filter(o=>o!==en);delete S.combat.pos[x.n];selC=null;cNote(`${x.n} est retiré du combat.`);return}
+  if(b.dataset.cturn){S.combat.turn=x.n;if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed();return}
+  if(b.dataset.csheet){S.cur=S.party.indexOf(h);save();renderSheet();renderFeed();go('sheet');return}
 });
-$('#cbt').addEventListener('click',e=>{if(e.target.id!=='endCbt'||busy)return;ask('Terminer le combat ?','Le suivi du combat se ferme. Le Maître du Jeu en sera informé.',()=>{updateCombat(null);save();renderFeed()})});
 
 /* ---------- carte ---------- */
 function renderMap(){
@@ -618,7 +682,7 @@ const SCHEMA=obj({
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
   heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
-  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})}}),
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
   lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},
@@ -691,6 +755,7 @@ async function askGM(){
     if(o.location&&o.location!=='autre'&&placeN(o.location)){if(o.location!==S.map.at&&!S.map.seen.includes(o.location))fx.push({t:'Nouveau lieu : '+placeN(o.location)});S.map.at=o.location;if(!S.map.seen.includes(o.location))S.map.seen.push(o.location)}
     updateCombat(o.combat);
     S.story.push({r:'gm',t:String(o.narration),fx,ck,ch:ck?[]:[].concat(o.choices||[]).filter(x=>typeof x==='string').slice(0,4)});
+    if(S.combat.active){const t=order().find(x=>norm(x.n)===norm(o.next))||order().find(x=>ck&&ck.who&&x.n===ck.who);if(t)S.combat.turn=t.n}
     const nx=ck&&ck.who?heroBy(ck.who):heroBy(o.next);if(nx)S.cur=S.party.indexOf(nx);
     save();renderSheet();renderJ();renderMap();
     if(SET.voice)speak(String(o.narration));
@@ -771,7 +836,7 @@ const GUIDE=[
  ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
  ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
  ['2. Jouer un tour',"Écrivez ce que fait votre héros, dites-le avec « 🎤 Dicter », ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
- ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l’ordre d’initiative et le plateau apparaissent : touchez un pion puis une case pour le déplacer.'],
+ ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l'onglet Combat montre à toute la table le round, le tour en cours, les PV, les états et le plateau.'],
  ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
 let gi=0;
 function showGuide(i){gi=Math.max(0,Math.min(GUIDE.length-1,i));$('#gdT').textContent=GUIDE[gi][0];$('#gdP').textContent=GUIDE[gi][1];

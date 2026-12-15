@@ -301,3 +301,43 @@ button.num{border-radius:50%;width:56px;height:56px;padding:0;margin:auto}
 #wN{flex:1 1 100%!important}
 .shield{clip-path:polygon(0 0,100% 0,100% 74%,50% 100%,0 74%);padding-bottom:24px}
 .shield span{font-size:11px}
+/* ---------- écran de combat ---------- */
+nav button.alert::after{content:" ⚔️"}
+#combat{background:var(--bg)}
+#combat:fullscreen{padding:20px;overflow:auto}
+.inis{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.inis .ic{flex:none;position:relative;padding:6px 10px 9px;border-radius:10px;background:var(--bg);font-size:14px;overflow:hidden;border:1px solid var(--line)}
+.inis .ic i{position:absolute;left:0;bottom:0;height:4px;background:var(--blood)}
+.inis .ic.hero i{background:var(--ok)}
+.inis .ic.cur{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.inis .ic.down{opacity:.45}
+.cbnow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;align-items:center;margin-bottom:16px;border-color:var(--gold)}
+.cbnow .rd{display:grid;justify-items:center;border-right:1px solid var(--line);padding-right:18px}
+.cbnow .rd b{font:700 44px Cinzel,serif;line-height:1}
+.cbnow .who{display:grid;gap:2px;min-width:0}
+.cbnow .who b{font:700 clamp(26px,5vw,40px) Cinzel,serif;line-height:1.1;overflow-wrap:anywhere}
+.cbnow .who b.hero{color:var(--ok)}.cbnow .who b.foe{color:var(--blood)}
+.cbnow .ctl{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+.cbnow .lab{text-transform:uppercase;letter-spacing:.05em;font-size:12px}
+.cbgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:860px){.cbgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.cbnow{grid-template-columns:auto minmax(0,1fr) auto}.cbnow .ctl{grid-column:auto;grid-template-columns:auto auto}}
+.cbl{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.cbl li{border-radius:12px;background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--blood)}
+.cbl li.hero{border-left-color:var(--ok)}
+.cbl li.cur{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.cbl li.down .cbrow{opacity:.5}
+.cbrow{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) minmax(90px,35%);gap:10px;align-items:center;border:0;background:transparent;text-align:start;padding:8px 10px}
+.cbrow .iv{font:700 20px Cinzel,serif;text-align:center}
+.cbrow .nm{font-weight:700;min-width:0;overflow-wrap:anywhere}.cbrow .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.cbrow .hpw{display:grid;gap:2px;text-align:end}
+.cbrow .hpbar{height:8px;background:var(--line);border-radius:6px;overflow:hidden}.cbrow .hpbar i{display:block;height:100%;background:var(--blood)}
+.cbl li.hero .hpbar i{background:var(--ok)}
+.cbrow .hv{font-size:14px}
+.cdet{display:grid;gap:8px;padding:4px 10px 12px}
+.cdet .row{flex-wrap:wrap}.cdet .lab{display:flex;gap:6px;align-items:center}
+.foeg{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;gap:6px}
+@media (max-width:520px){.foeg{grid-template-columns:repeat(3,minmax(0,1fr))}.foeg #fN{grid-column:1/-1}.foeg button{grid-column:1/-1}}
+.clog{list-style:none;padding:0;margin:0;display:grid;gap:4px;max-height:320px;overflow:auto;font-size:15px}
+.clog li{padding:4px 8px;border-radius:8px;background:var(--bg)}
+.clog li.roll{color:var(--gold)}.clog li.neg{color:var(--blood)}.clog li.pos{color:var(--ok)}.clog li.me{color:var(--mute)}
+#cbt .row h3{font-size:16px}

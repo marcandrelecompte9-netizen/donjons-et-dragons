@@ -22,6 +22,7 @@
   <div class="party" id="party" aria-label="Héros du groupe"></div>
   <nav role="tablist">
     <button role="tab" data-t="adv" aria-selected="true">Aventure</button>
+    <button role="tab" data-t="combat">Combat</button>
     <button role="tab" data-t="sheet">Personnage</button>
     <button role="tab" data-t="dice">Dés</button>
     <button role="tab" data-t="jour">Journal</button>
@@ -45,6 +46,8 @@
   <div class="tools"><span class="muted" id="aiNote">Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.</span>
     <span class="row"><button id="undoB">Annuler le dernier tour</button><button id="newB">Nouvelle partie</button><button id="setB">Réglages</button></span></div>
 </section>
+
+<section id="combat" hidden><div id="cbBody"></div></section>
 
 <section id="sheet" hidden>
   <!-- en-tête, comme sur la feuille papier -->

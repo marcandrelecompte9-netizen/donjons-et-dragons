@@ -19,6 +19,11 @@ Une application web pour jouer à Donjons & Dragons (5e) en français, seul ou �
 - **Guide de démarrage** au premier lancement, à revoir depuis les Réglages.
 - **Jets contre la mort et états** : un héros à 0 PV fait ses jets contre la mort (3 réussites : stable, 3 échecs : mort, 20 naturel : il se relève). Les états 5e (empoisonné, à terre, effrayé…) sont suivis par héros et ajoutés par le Maître du Jeu.
 - **Dés animés** : un d20 roule à l'écran avec un bruit de dés, en or pour un 20 naturel et en rouge pour un 1.
+- **Écran de combat** (onglet Combat, marqué ⚔️ pendant un combat) pour que toute la table suive :
+  - round et combattant dont c'est le tour, en grand, avec les deux suivants ; « Tour suivant » et « ◀ » pour avancer à la main ;
+  - ordre d'initiative avec PV, CA et états de chacun ; touchez un combattant pour lui infliger des dégâts, le soigner, changer son initiative ou sa CA, ajouter ou retirer un état, ou dire que c'est son tour ;
+  - plateau de combat, ajout d'ennemis à la main (initiative lancée si laissée vide), journal du combat, plein écran pour montrer l'écran à la table ;
+  - on peut aussi commencer un combat sans l'IA ; toutes les corrections sont transmises au Maître du Jeu.
 - **Fiche de personnage disposée comme la feuille papier de la 5e édition** : en-tête (nom, classe et niveau, historique, joueur, race, alignement, XP) ; à gauche les caractéristiques, l'inspiration, le bonus de maîtrise, les jets de sauvegarde, les compétences (○ ● ◆), la Perception passive et les autres maîtrises ; au centre la CA, l'initiative, la vitesse, les PV (actuels, maximum, temporaires), les dés de vie, les jets contre la mort, les attaques et l'équipement avec les pièces (pc, pa, pe, po, pp) ; à droite les traits de personnalité, idéaux, liens, défauts, capacités et états ; puis la page des sorts.
 - **Règles de D&D 5e intégrées** (d'après le SRD 5.1, licence CC-BY-4.0) :
   - 12 classes (Barbare, Barde, Clerc, Druide, Ensorceleur, Guerrier, Magicien, Moine, Occultiste, Paladin, Rôdeur, Roublard) et 9 races, avec leurs bonus.
