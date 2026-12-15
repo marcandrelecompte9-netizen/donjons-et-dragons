@@ -387,3 +387,37 @@ nav button.alert::after{content:" ⚔️"}
 
 /* deux modes : site avec clé API, ou artefact claude.ai avec le forfait */
 body:not(.art) .artOnly,body.art .apiOnly{display:none!important}
+/* plateau : obstacles, portée, pions */
+.tok{position:relative}
+.tok .thp{position:absolute;left:12%;bottom:6%;height:4px;border-radius:2px;background:#7be08a;box-shadow:0 0 0 1px #0007;max-width:76%}
+.tok.foe .thp{background:#ffb199}
+.tok .tcd{position:absolute;top:4%;right:8%;width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 1px #000a}
+.tok img+.thp{z-index:1}
+.board .cell.rch{background:light-dark(#cfe8c9,#24452c);box-shadow:inset 0 0 0 1px #2d7a3c55}
+.board.edit .cell{cursor:crosshair}
+.ob-mur{background:light-dark(#5b5048,#6b6070)!important;background-image:repeating-linear-gradient(0deg,#0002 0 2px,transparent 2px 9px),repeating-linear-gradient(90deg,#0002 0 2px,transparent 2px 14px)!important}
+.ob-rocher{background:radial-gradient(circle at 45% 45%,#9a948c 0 38%,#6e6862 39% 46%,transparent 47%),light-dark(#efe7d4,#2a2333)!important}
+.ob-arbre{background:radial-gradient(circle,#3f7d3a 0 40%,#2b5a28 41% 46%,transparent 47%),light-dark(#e2ecd5,#24302a)!important}
+.ob-colonne{background:radial-gradient(circle,#c8c0b4 0 34%,#8d857b 35% 42%,transparent 43%),light-dark(#efe7d4,#2a2333)!important}
+.ob-meuble{background:repeating-linear-gradient(45deg,#8a5a2b 0 4px,#a8733f 4px 8px)!important}
+.ob-broussailles{background:radial-gradient(circle at 30% 30%,#5f8f3a 0 18%,transparent 19%),radial-gradient(circle at 70% 65%,#5f8f3a 0 18%,transparent 19%),light-dark(#dfe8c8,#2c3a26)!important}
+.ob-eau{background:repeating-linear-gradient(170deg,#3f7fb5 0 5px,#5b9bd0 5px 10px)!important}
+.ob-feu{background:radial-gradient(circle at 50% 70%,#ffd23f 0 20%,#ff7a1a 21% 45%,#c2271b 46% 70%,transparent 71%),light-dark(#f4d9c4,#3a2420)!important;animation:flick 1.2s infinite alternate}
+
+.ob-fosse{background:radial-gradient(circle,#000 0 45%,#2b2420 46% 70%,#4a3f37 71%)!important}
+.ob-porte{background:linear-gradient(90deg,transparent 30%,#7a4a22 30% 70%,transparent 70%),light-dark(#efe7d4,#2a2333)!important}
+@keyframes flick{to{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.ob-feu{animation:none}}
+.oleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:.85em}
+.oleg span{display:flex;align-items:center;gap:6px}
+.oleg i{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line)}
+.ttool{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+/* écran de combat : récit du MJ et actions du tour */
+.cgm .who{font:700 .85em Cinzel,serif;color:var(--gold);margin-bottom:4px}
+.cgm{max-height:40vh;overflow:auto}
+.acts .arow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts .arow select{width:100%}
+.acts .abtn{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+@media (max-width:560px){.acts .arow{grid-template-columns:1fr}}
+.cbrow{box-sizing:border-box;min-width:0}.cbl{padding:0}.cbl li{min-width:0}
+.cbrow .hpbar{width:100%}.cbl li{overflow:hidden}

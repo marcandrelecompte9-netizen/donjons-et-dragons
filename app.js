@@ -79,7 +79,11 @@ if(!IDX.list.some(x=>x.id===IDX.cur))IDX.cur=IDX.list[0].id;
 let S;
 try{S=JSON.parse(localStorage.getItem(keyOf(IDX.cur)))}catch(e){}
 if(!S||!(S.party||S.char))S=fresh();
-const GW=12,GH=8;
+const GW=14,GH=10;
+/* obstacles du plan de combat : b = bloque le passage, d = terrain difficile (déplacement ×2), v = bloque la vue, c = abri */
+const OBST={mur:{n:'Mur',b:1,v:1,c:'total'},rocher:{n:'Rocher',b:1,c:'partiel'},arbre:{n:'Arbre',b:1,c:'partiel'},colonne:{n:'Colonne',b:1,c:'trois quarts'},
+  meuble:{n:'Table, caisses',d:1,c:'partiel'},broussailles:{n:'Broussailles',d:1},eau:{n:'Eau, boue',d:1},feu:{n:'Feu',d:1,h:'1d10 feu à qui y entre ou y commence son tour'},
+  fosse:{n:'Fosse, gouffre',b:1,h:'chute'},porte:{n:'Porte'}};
 function migrate(){
   if(!S.party){S.party=[S.char];S.cur=0;delete S.char}
   if(!(S.cur>=0&&S.cur<S.party.length))S.cur=0;
@@ -399,6 +403,7 @@ $('#lfDel').onclick=()=>{S.lore=S.lore.filter(x=>x.id!==loreEdit);save();renderL
 const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
 let busy=false;
 const getKey=()=>{if(ART)return 'forfait';try{return localStorage.getItem(KEY_K)||''}catch(e){return ''}};
+function checkHtml(ck,id){return `<div class="check"><span>Jet demandé${ck.who?` à <b>${esc(ck.who)}</b>`:''} : <b>${esc(ck.label)}</b> (${esc(ck.dice||'1d20')}${sg(+ck.bonus||0)})${ck.dc?` · DD ${esc(ck.dc)}`:''}</span><button data-ck="1">🎲 Lancer ici</button><span class="tbl"><label class="muted" for="${id}">ou vos dés :</label><input id="${id}" type="number" inputmode="numeric" placeholder="${/contre la mort/i.test(ck.label)?'d20':'Total'}"><button data-ckv="1">Valider</button></span></div>`}
 function renderFeed(){
   const last=S.story.length-1;
   $('#feed').innerHTML=S.story.map((m,i)=>{
@@ -407,16 +412,18 @@ function renderFeed(){
     if(m.r==='note')return`<div class="roll note">${esc(m.t)}</div>`;
     let h=`<div class="gm"><div class="who">Maître du Jeu${'speechSynthesis' in window?`<button class="lis" data-say="${i}">Écouter</button>`:''}</div>${md(m.t)}`;
     if(m.fx&&m.fx.length)h+=`<div class="fx">${m.fx.map(f=>`<span class="${f.c||''}">${esc(f.t)}</span>`).join('')}</div>`;
-    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé${m.ck.who?` à <b>${esc(m.ck.who)}</b>`:''} : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">🎲 Lancer ici</button><span class="tbl"><label class="muted" for="ckV">ou vos dés :</label><input id="ckV" type="number" inputmode="numeric" placeholder="${/contre la mort/i.test(m.ck.label)?'d20':'Total'}"><button data-ckv="1">Valider</button></span></div>`;
+    if(i===last&&m.ck)h+=checkHtml(m.ck,'ckV');
     if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
     return h+'</div>';
-  }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
+  }).join('')+(busy?`<div class="gm" id="live"><div class="who">Maître du Jeu</div><div id="liveT" class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`:'');
   $('#sayB').disabled=busy;$('#micB').disabled=busy;renderSay();
   renderCombat();
   const down=S.party.filter(h=>h.hp<=0&&!h.dead&&!h.stable);$('#death').hidden=!down.length;$('#death').innerHTML=down.map(dsHtml).join('');
 }
-$('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.say){speak(S.story[+b.dataset.say].t);return}if(busy)return;const m=S.story[S.story.length-1];
-  let tv=null;if(b.dataset.ckv){tv=parseInt($('#ckV').value,10);if(!Number.isFinite(tv)){$('#ckV').focus();return}}
+$('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gmBtn(b)});
+/* boutons du Maître du Jeu (jet demandé, choix), partagés par l'aventure et l'écran de combat */
+function gmBtn(b){if(b.dataset.say){speak(S.story[+b.dataset.say].t);return true}if(!(b.dataset.ck||b.dataset.ckv||b.dataset.ch))return false;if(busy)return true;const m=S.story[S.story.length-1];if(!m||((b.dataset.ck||b.dataset.ckv)&&!m.ck))return true;
+  let tv=null;if(b.dataset.ckv){const inp=b.closest('.check').querySelector('input');tv=parseInt(inp.value,10);if(!Number.isFinite(tv)){inp.focus();return true}}
   if((b.dataset.ck||b.dataset.ckv)&&/contre la mort/i.test(m.ck.label)){const c=heroBy(m.ck.who)||C();if(c.hp<=0&&!c.dead&&!c.stable){if(tv!=null)tv=Math.max(1,Math.min(20,tv));delete m.ck;S.story.push({r:'roll',t:deathSave(c,tv)});save();renderSheet();askGM();return}}
   if(b.dataset.ckv){const ck=m.ck;S.story.push({r:'roll',t:`${ck.who?ck.who+' : ':''}${ck.label} : ${tv} (dés de la table, total annoncé par le joueur)`});delete m.ck;save();askGM();return}
   if(b.dataset.ck){const ck=m.ck,adv=/1d20/.test(ck.dice||'1d20')?advMode:0;
@@ -425,7 +432,7 @@ $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     const txt=`${ck.who?ck.who+' : ':''}${ck.label} : ${r.det} = ${r.tot}`+(r.nat===20?' (réussite critique !)':r.nat===1?' (échec critique !)':'');
     delete m.ck;S.story.push({r:'roll',t:txt});save();askGM();}
   if(b.dataset.ch){send(m.ch[+b.dataset.ch])}
-});
+  return true}
 /* tour de table : chaque joueur annonce son action, puis tout part en un seul tour */
 function nameLead(t){const n=norm(t).trim();return S.party.filter(h=>!h.dead).sort((a,b)=>b.name.length-a.name.length).find(h=>{const k=norm(h.name);return k&&n.startsWith(k)&&!/[a-z0-9]/.test(n.charAt(k.length))})}
 const whoFor=t=>S.party.length>1&&nameLead(t)||C();
@@ -496,6 +503,7 @@ RÈGLES DE MJ :
 - "lore_cards" : crée une fiche du monde pour chaque PNJ, lieu, objet ou faction IMPORTANT et durable qui apparaît (ou complète une fiche existante en reprenant son nom exact) : "name", "type" (PNJ, Lieu, Objet, Faction, Règle, Autre), "keys" (mots-clés séparés par des virgules, ex. surnoms) et "text" (2 à 4 phrases : apparence, rôle, ce que les héros savent, secrets à garder). Vide le plus souvent.
 - Respecte toujours les INSTRUCTIONS DES JOUEURS : ton, difficulté (Facile : ennemis moins nombreux et DD plus bas ; Difficile : ennemis malins, DD plus hauts, ressources rares), longueur (Court : 1 paragraphe ; Moyen : 2 à 3 ; Long : 3 à 5), sujets à éviter.
 - En combat, "conditions" de chaque ennemi : ses états actuels (À terre, Effrayé…), liste vide sinon. "next" : nom exact du combattant (héros ou ennemi) dont c'est le tour quand tu t'arrêtes. Les joueurs peuvent corriger à la main PV, états ou initiative : reprends toujours les valeurs données dans COMBAT EN COURS.
+- PLAN DE COMBAT : au début de chaque combat, dessine le terrain dans "combat.obstacles" avec des rectangles (x, y = coin haut gauche, w, h = largeur et hauteur en cases) qui correspondent à la scène décrite : murs d'une pièce, piliers, tables, arbres, rochers, eau, broussailles, feu, fosses, portes. Laisse des passages et de la place pour manœuvrer ; 4 à 12 rectangles suffisent. Ensuite, renvoie une liste vide si le terrain ne change pas, ou la liste COMPLÈTE si quelque chose change (mur détruit, feu qui se propage). Applique les effets : mur, rocher, arbre, colonne, fosse infranchissables ; meuble, broussailles, eau, feu = terrain difficile (chaque case coûte 3 m) ; abri partiel +2 CA et JS DEX, trois quarts +5, total = impossible à cibler ; un mur bloque la ligne de vue ; le feu inflige 1d10.
 - En combat, place chaque ennemi sur le plateau ("x", "y") et déplace-les à leur tour ; "heroes_pos" seulement si un héros est déplacé de force (sinon liste vide). Tiens compte des distances (corps à corps : cases voisines, y compris en diagonale).
 - "location" : id du lieu où se trouve le groupe (voir LIEUX), ou "autre".
 - "heroes" : "conditions_add" et "conditions_remove" pour les états 5e (À terre, Empoisonné, Effrayé, Charmé, Agrippé, Entravé, Aveuglé, Étourdi, Paralysé, Neutralisé, Invisible, Épuisé…). Applique leurs effets (avantage, désavantage) dans tes demandes de jets.
@@ -556,15 +564,20 @@ function applyFx(o){
 function updateCombat(cb){
   const was=S.combat.active;
   if(!cb||!cb.active){if(was){S.combat={active:false,round:0,enemies:[],init:{},pos:{}};S.story.push({r:'note',t:'Fin du combat.'})}return}
-  if(!was){S.combat.start=S.story.length;S.combat.turn=''}
+  if(!was){S.combat.start=S.story.length;S.combat.turn='';S.combat.obs={}}
+  const ob=[].concat(cb.obstacles||[]).filter(o=>o&&OBST[o.type]);
+  if(ob.length){const O={};for(const o of ob.slice(0,60)){const x0=Math.max(0,Math.round(+o.x||0)),y0=Math.max(0,Math.round(+o.y||0)),w=Math.max(1,Math.min(GW,Math.round(+o.w||1))),h=Math.max(1,Math.min(GH,Math.round(+o.h||1)));
+    for(let x=x0;x<Math.min(GW,x0+w);x++)for(let y=y0;y<Math.min(GH,y0+h);y++)O[x+','+y]=o.type}S.combat.obs=O}
+  if(!S.combat.obs)S.combat.obs={};
   S.combat.active=true;S.combat.round=Math.max(1,Math.round(+cb.round||1));
   S.combat.enemies=[].concat(cb.enemies||[]).filter(e=>e&&e.name).slice(0,20).map(e=>({name:String(e.name),hp:Math.max(0,Math.round(+e.hp||0)),hpMax:Math.max(1,Math.round(+e.hpMax||+e.hp||1)),ac:Math.round(+e.ac||10),init:Math.round(+e.init||0),conds:[].concat(e.conditions||[]).filter(x=>typeof x==='string').slice(0,8)}));
   const P=S.combat.pos=S.combat.pos||{};const cl=v=>(n,m)=>Math.max(0,Math.min(m-1,Math.round(+n||0)));const cx=cl(),cy=cl();
   for(const e of [].concat(cb.enemies||[]))if(e&&e.name&&(e.x||e.y))P[e.name]=[cx(e.x,GW),cy(e.y,GH)];
   for(const h of [].concat(cb.heroes_pos||[])){const hh=heroBy(h&&h.name);if(hh&&(h.x||h.y))P[hh.name]=[cx(h.x,GW),cy(h.y,GH)]}
   // placement par défaut : héros à gauche, ennemis à droite
-  S.party.forEach((h,i)=>{if(!P[h.name])P[h.name]=[1,Math.min(GH-1,2+i)]});
-  S.combat.enemies.forEach((e,i)=>{if(!P[e.name])P[e.name]=[GW-2-(i>=GH?1:0),i%GH]});
+  const free=(x,y)=>!blockAt(x,y)&&!Object.values(P).some(p=>p[0]===x&&p[1]===y);
+  const place=(n,xs)=>{if(P[n]&&!blockAt(...P[n]))return;for(const x of xs)for(let k=0;k<GH;k++){const y=(Math.floor(GH/2)+(k%2?-1:1)*Math.ceil(k/2)+GH)%GH;if(free(x,y)){P[n]=[x,y];return}}};
+  S.party.forEach(h=>place(h.name,[1,0,2,3]));S.combat.enemies.forEach(e=>place(e.name,[GW-2,GW-1,GW-3,GW-4]));
   const roll=[];for(const h of S.party)if(S.combat.init[h.name]==null){const r=rollF('1d20'+sg(mod(h.ab.dex)));S.combat.init[h.name]=r.tot;roll.push(`${h.name} ${r.tot}`)}
   if(roll.length)S.story.push({r:'roll',t:'Initiative : '+roll.join(', ')});
 }
@@ -572,10 +585,16 @@ function order(){
   return [...S.party.map(h=>({n:h.name,hp:h.hp,hpMax:h.hpMax,ac:h.ac,init:S.combat.init[h.name]??0,hero:1,dex:mod(h.ab.dex),conds:h.conds})),...S.combat.enemies.map(e=>({n:e.name,hp:e.hp,hpMax:e.hpMax,ac:e.ac,init:e.init,dex:0,conds:e.conds||[]}))]
     .sort((a,b)=>b.init-a.init||b.dex-a.dex);
 }
+const obAt=(x,y)=>(S.combat.obs||{})[x+','+y];
+const blockAt=(x,y)=>{const t=obAt(x,y);return !!(t&&OBST[t].b)};
+function obsText(){const O=S.combat.obs||{};if(!Object.keys(O).length)return 'TERRAIN : aucun obstacle (renvoie des obstacles pour dessiner la scène).';
+  const runs=[];for(let y=0;y<GH;y++){let x=0;while(x<GW){const t=O[x+','+y];if(!t){x++;continue}let e=x;while(e+1<GW&&O[(e+1)+','+y]===t)e++;runs.push(`${t} ${x===e?x:x+'-'+e},${y}`);x=e+1}}
+  return 'TERRAIN (x,y ; x1-x2,y = cases de x1 à x2 sur la ligne y) : '+runs.join(' ; ')+'.'}
 function combatText(){
   if(!S.combat.active)return 'COMBAT : aucun en cours.';
   const P=S.combat.pos||{};
-  return `COMBAT EN COURS, round ${S.combat.round}${S.combat.turn?`, au tour de ${S.combat.turn}`:''}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.conds&&x.conds.length?', états : '+x.conds.join('/'):''}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
+  return `${obsText()}
+COMBAT EN COURS, round ${S.combat.round}${S.combat.turn?`, au tour de ${S.combat.turn}`:''}. Plateau de ${GW} × ${GH} cases de 1,5 m (x de 0 à ${GW-1}, y de 0 à ${GH-1}). Ordre d'initiative : ${order().map(x=>`${x.n} (init ${x.init}, PV ${x.hp}/${x.hpMax}, CA ${x.ac}${x.conds&&x.conds.length?', états : '+x.conds.join('/'):''}${P[x.n]?`, case ${P[x.n][0]},${P[x.n][1]}`:''}${x.hero?', héros':''})`).join(' → ')}.`;
 }
 let pick=null;
 const initials=n=>String(n).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
@@ -585,11 +604,26 @@ function upcoming(){const o=order().filter(x=>x.hero||x.hp>0);const t=turnOf();i
 function stepTurn(dir){const o=order().filter(x=>x.hero?!heroBy(x.n).dead:x.hp>0);if(!o.length)return;let i=o.findIndex(x=>x.n===S.combat.turn);
   if(i<0)i=dir>0?-1:0;let j=i+dir;if(j>=o.length){j=0;S.combat.round++}else if(j<0){j=o.length-1;S.combat.round=Math.max(1,S.combat.round-1)}
   S.combat.turn=o[j].n;const h=heroBy(o[j].n);if(h)S.cur=S.party.indexOf(h);save();renderSheet();renderFeed()}
-function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;
+/* cases atteignables : vitesse en cases, terrain difficile ×2, obstacles et ennemis bloquent */
+function reach(name){const P=S.combat.pos||{},p=P[name];if(!p)return {};const h=heroBy(name);
+  const sp=Math.floor((h?(+h.speed||9):9)/1.5)*(h&&h.conds.some(c=>/Entravé|Agrippé|Paralysé|Étourdi|Inconscient/.test(c))?0:1);
+  const foe=n=>!!heroBy(n)!==!!h;const occ={};for(const[n,q]of Object.entries(P))if(n!==name)occ[q.join()]=foe(n)?'f':'a';
+  const best={[p.join()]:0},q=[[p[0],p[1],0]];
+  while(q.length){q.sort((a,b)=>a[2]-b[2]);const[x,y,c]=q.shift();
+    for(const dx of[-1,0,1])for(const dy of[-1,0,1]){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH||blockAt(nx,ny)||occ[nx+','+ny]==='f')continue;
+      const t=obAt(nx,ny),nc=c+(t&&OBST[t].d?2:1);if(nc>sp)continue;const k=nx+','+ny;if(best[k]==null||nc<best[k]){best[k]=nc;q.push([nx,ny,nc])}}}
+  for(const k in occ)delete best[k];delete best[p.join()];return best}
+let terrain=null;
+function boardHtml(){const P=S.combat.pos||{};const cur=S.combat.turn;const R=pick?reach(pick):{};
   const toks=order().map(x=>{const p=P[x.n];if(!p)return '';const h=x.hero?heroBy(x.n):null;
-    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}">${h&&h.img?`<img src="${h.img}" alt="">`:esc(initials(x.n))}</button>`}).join('');
-  const cells=Array.from({length:GW*GH},(_,i)=>`<span class="cell" style="grid-column:${i%GW+1};grid-row:${Math.floor(i/GW)+1}" data-cell="${i%GW},${Math.floor(i/GW)}"></span>`).join('');
-  return `<div class="board" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div><p class="muted small">${pick?`Touchez une case pour déplacer ${esc(pick)}.`:'Touchez un pion puis une case pour le déplacer. Une case fait 1,5 m.'}</p>`}
+    return `<button class="tok ${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${x.n===cur?' cur':''}${pick===x.n?' sel':''}" style="grid-column:${p[0]+1};grid-row:${p[1]+1}" data-tok="${esc(x.n)}" aria-label="${esc(x.n)}, case ${p[0]},${p[1]}, PV ${x.hp} sur ${x.hpMax}${x.conds&&x.conds.length?', '+esc(x.conds.join(', ')):''}">${h&&h.img?`<img src="${h.img}" alt="">`:`<span>${esc(initials(x.n))}</span>`}<i class="thp" style="width:${hpPct(x)}%"></i>${x.conds&&x.conds.length?'<b class="tcd"></b>':''}</button>`}).join('');
+  const cells=Array.from({length:GW*GH},(_,i)=>{const x=i%GW,y=Math.floor(i/GW),t=obAt(x,y),k=x+','+y;
+    return `<span class="cell${t?' ob ob-'+t:''}${R[k]!=null?' rch':''}" style="grid-column:${x+1};grid-row:${y+1}" data-cell="${k}"${t?` title="${esc(OBST[t].n)}"`:''}></span>`}).join('');
+  const used=[...new Set(Object.values(S.combat.obs||{}))];
+  const legend=used.length?`<div class="oleg">${used.map(t=>`<span><i class="ob ob-${t}"></i>${esc(OBST[t].n)}${OBST[t].b?' · infranchissable':OBST[t].d?' · terrain difficile':''}${OBST[t].c?' · abri '+OBST[t].c:''}</span>`).join('')}</div>`:'';
+  const tools=`<div class="ttool"><button id="terrB" aria-pressed="${!!terrain}">${terrain?'Terminer le terrain':'Modifier le terrain'}</button>${terrain?`<select id="terrT" aria-label="Obstacle à poser">${Object.entries(OBST).map(([k,o])=>`<option value="${k}"${terrain===k?' selected':''}>${esc(o.n)}</option>`).join('')}<option value="x"${terrain==='x'?' selected':''}>Effacer</option></select>`:''}</div>`;
+  const help=terrain?'Touchez des cases pour poser l\'obstacle choisi (ou l\'effacer).':pick?`${esc(pick)} : les cases claires sont à sa portée ce tour (${Math.floor(((heroBy(pick)||{}).speed||9)/1.5)} cases). Touchez une case pour le déplacer.`:'Touchez un pion pour voir où il peut aller, puis une case pour le déplacer. Une case fait 1,5 m.';
+  return `<div class="board${terrain?' edit':''}" style="grid-template-columns:repeat(${GW},minmax(0,1fr))">${cells}${toks}</div>${legend}<p class="muted small">${help}</p>${tools}`}
 let selC=null;
 function renderCombat(){
   // résumé dans l'onglet Aventure
@@ -609,41 +643,82 @@ function renderCombatPage(){const box=$('#cbBody');if(!box)return;
     <div class="chips">${cs.map((k,i)=>`<span class="chip">${esc(k)}<button class="x" data-crm="${i}" aria-label="Retirer ${esc(k)}">✕</button></span>`).join('')||'<span class="muted small">Aucun état</span>'}</div>
     <div class="row"><select id="cdCond" style="flex:1" aria-label="État">${CONDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button data-cadd="1">Ajouter l'état</button></div>
     <div class="row">${h?`<button data-csheet="1">Ouvrir sa fiche</button>`:`<button data-cdel="1">Retirer du combat</button>`}<button data-cturn="1">C'est son tour</button></div></div>`};
-  const log=S.story.slice(S.combat.start||0).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${esc(m.who||'')} : ${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
+  const log=S.story.slice(S.combat.start||0).flatMap(m=>m.r==='roll'||m.r==='note'?[`<li class="${m.r}">${m.r==='roll'?'🎲 ':''}${esc(m.t)}</li>`]:m.r==='gm'&&m.fx&&m.fx.length?m.fx.map(f=>`<li class="${f.c||''}">${esc(f.t)}</li>`):m.r==='me'?[`<li class="me">${m.who&&!m.t.startsWith(m.who)?esc(m.who)+' : ':''}${esc(m.t)}</li>`]:[]).slice(-30).reverse().join('');
   box.innerHTML=`<div class="card cbnow">
       <div class="rd"><span class="lab">Round</span><b>${S.combat.round}</b></div>
       <div class="who">${t?`<span class="lab">Au tour de</span><b class="${t.hero?'hero':'foe'}">${esc(t.n)}</b><span class="muted">${t.hero?'Héros':'Ennemi'} · PV ${t.hp}/${t.hpMax} · CA ${t.ac}</span>`:`<span class="lab">Au tour de</span><b>—</b><span class="muted">Touchez « Tour suivant » pour commencer.</span>`}
         ${up.length?`<span class="muted small">Ensuite : ${up.map(x=>esc(x.n)).join(', puis ')}</span>`:''}</div>
       <div class="ctl"><button id="cbPrev" aria-label="Tour précédent">◀</button><button class="pri" id="cbNext">Tour suivant ▶</button></div>
     </div>
+    ${gmCard()}${actPanel(t)}
+    <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
     <div class="cbgrid">
       <div class="card tight"><h3>Ordre d'initiative</h3><p class="muted small">Touchez un combattant pour modifier ses PV, ses états ou son initiative.</p>
         <ol class="cbl">${order().map(x=>`<li class="${x.hero?'hero':'foe'}${x.hp<=0?' down':''}${t&&x.n===t.n?' cur':''}${selC===x.n?' open':''}"><button class="cbrow" data-csel="${esc(x.n)}" aria-expanded="${selC===x.n}"><span class="iv">${x.init}</span><span class="nm">${esc(x.n)}<small>CA ${x.ac}${x.conds&&x.conds.length?' · '+esc(x.conds.join(', ')):''}${x.hp<=0?(x.hero?' · à terre':' · vaincu'):''}</small></span><span class="hpw"><span class="hpbar"><i style="width:${hpPct(x)}%"></i></span><span class="hv">${x.hp}/${x.hpMax}</span></span></button>${det(x)}</li>`).join('')}</ol>
       </div>
       <div class="cs-col">
-        <div class="card tight"><h3>Plateau</h3>${boardHtml()}</div>
         ${addForm}
         <div class="card tight"><h3>Journal du combat</h3><ul class="clog">${log||'<li class="muted">Rien encore.</li>'}</ul></div>
         <div class="row"><button id="cbFull">Plein écran</button><button id="endCbt">Fin du combat</button></div>
       </div>
     </div>`;
 }
+/* dernier récit du Maître du Jeu, pour que l'écran de combat se suffise à lui-même */
+function gmCard(){const i=S.story.map(m=>m.r).lastIndexOf('gm');const m=S.story[i];
+  if(busy)return `<div class="card tight cgm" aria-live="polite"><div class="who">Maître du Jeu</div><div class="liveT"><p class="muted">Le Maître du Jeu réfléchit…</p></div></div>`;
+  if(!m||i<(S.combat.start||0)-1)return '';const last=i===S.story.length-1;
+  return `<div class="card tight cgm"><div class="who">Maître du Jeu</div>${md(m.t)}${m.fx&&m.fx.length?`<div class="fx">${m.fx.map(f=>`<span class="${f.c||''}">${esc(f.t)}</span>`).join('')}</div>`:''}${last&&m.ck?checkHtml(m.ck,'ckC'):''}${last&&!m.ck&&m.ch&&m.ch.length?`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`:''}</div>`}
+/* ligne de vue et abri entre deux cases (cases traversées, extrémités exclues) */
+function coverBetween(a,b){if(!a||!b)return '';const n=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));let best='';const rank={'partiel':1,'trois quarts':2,'total':3};
+  for(let k=1;k<n;k++){const x=Math.round(a[0]+(b[0]-a[0])*k/n),y=Math.round(a[1]+(b[1]-a[1])*k/n),t=obAt(x,y);if(!t)continue;const c=OBST[t].v?'total':OBST[t].c;if(c&&(rank[c]>(rank[best]||0)))best=c}
+  return best}
+const distM=(a,b)=>a&&b?Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))*1.5:null;
+function actPanel(t){if(!t)return '';
+  if(!t.hero)return t.hp>0?`<div class="card tight acts"><h3>Tour de ${esc(t.n)}</h3><p class="muted small">C'est un ennemi : le Maître du Jeu décide de ce qu'il fait.</p><div class="row"><button class="pri" data-act="foe">Le Maître du Jeu fait jouer ${esc(t.n)}</button></div></div>`:'';
+  const h=heroBy(t.n);if(!h||h.dead)return '';if(h.hp<=0)return `<div class="card tight acts"><h3>Tour de ${esc(h.name)}</h3><p>${esc(h.name)} est à terre : faites son jet contre la mort (encadré rouge dans l'onglet Aventure).</p></div>`;
+  const P=S.combat.pos||{},me=P[h.name];
+  const foes=S.combat.enemies.filter(e=>e.hp>0).map(e=>{const d=distM(me,P[e.name]),c=coverBetween(me,P[e.name]);return `<option value="${esc(e.name)}">${esc(e.name)}${d!=null?` · ${String(d).replace('.',',')} m`:''}${c?` · abri ${c}`:''}</option>`}).join('');
+  const allies=S.party.filter(x=>x!==h&&!x.dead).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
+  const st=spellStats(h);
+  const ws=h.weapons.map(w=>`<option value="w:${esc(w.n)}">${esc(w.n)} (${sg(mod(h.ab[w.a])+pbOf(h.lvl))}, ${esc(w.d)})</option>`).join('');
+  const sp=(h.spells||[]).map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join('');
+  return `<div class="card tight acts"><h3>Que fait ${esc(h.name)} ?</h3>
+    <div class="arow"><label class="lab">Avec<select id="aW">${ws}${sp?`<optgroup label="Sorts${st?` (DD ${st.dc}, attaque ${sg(st.atk)})`:''}">${sp}</optgroup>`:''}</select></label>
+      <label class="lab">Cible<select id="aT">${foes||'<option value="">Aucun ennemi debout</option>'}${allies?`<optgroup label="Alliés">${allies}</optgroup>`:''}</select></label></div>
+    <div class="abtn"><button class="pri" data-act="atk">⚔️ Attaquer / lancer</button><button data-act="dash">Foncer</button><button data-act="dis">Se désengager</button><button data-act="dodge">Esquiver</button><button data-act="hide">Se cacher</button><button data-act="help">Aider</button></div>
+    <form id="aF" class="row"><input id="aX" placeholder="Autre chose (ex. je renverse la table)" aria-label="Autre action" style="flex:1"><button>Envoyer</button></form>
+    <p class="muted small" id="cbMsg">Le déplacement se fait sur le plateau. L'action part au Maître du Jeu, qui demande les jets.</p></div>`}
+function doAct(k){if(busy)return;const t=turnOf();if(!t)return;
+  if(k==='foe'){if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'note',t:`Au tour de ${t.n} : le Maître du Jeu le fait agir.`});save();askGM();return}
+  const h=heroBy(t.n);if(!h)return;const w=($('#aW')||{}).value||'',tg=($('#aT')||{}).value||'';const P=S.combat.pos||{};
+  const ex=()=>{if(!tg)return '';const d=distM(P[h.name],P[tg]),c=coverBetween(P[h.name],P[tg]);return ` (${d!=null?`à ${String(d).replace('.',',')} m`:''}${c?`${d!=null?', ':''}${c==='total'?'pas de ligne de vue':'abri '+c}`:''})`.replace(' ()','')};
+  const txt={atk:w.startsWith('s:')?`${h.name} lance ${w.slice(2)}${tg?` sur ${tg}`:''}${ex()}.`:`${h.name} attaque ${tg||'l\'ennemi le plus proche'} avec ${w.slice(2)||'son arme'}${ex()}.`,
+    dash:`${h.name} fonce (action Foncer : déplacement doublé).`,dis:`${h.name} se désengage (pas d'attaque d'opportunité ce tour).`,dodge:`${h.name} esquive (attaques contre lui avec désavantage jusqu'à son prochain tour).`,
+    hide:`${h.name} tente de se cacher${coverBetween(P[h.name],P[tg])?' derrière un abri':''}.`,help:`${h.name} aide ${tg||'un allié'} (avantage à son prochain jet).`}[k];
+  if(txt)send(txt)}
 function cNote(t){S.story.push({r:'note',t});save();renderSheet();renderFeed()}
 $('#cbt').addEventListener('click',e=>{if(e.target.id==='toCbt')go('combat')});
-$('#combat').addEventListener('submit',e=>{if(e.target.id!=='foeF')return;e.preventDefault();
+$('#combat').addEventListener('submit',e=>{if(e.target.id==='aF'){e.preventDefault();const v=$('#aX').value.trim(),t=turnOf();if(v&&t&&t.hero)send(nameLead(v)?v:`${t.n} : ${v}`);return}
+  if(e.target.id!=='foeF')return;e.preventDefault();
   let n=$('#fN').value.trim();if(!n)return;let k=2;const base=n;while(order().some(x=>x.n===n))n=base+' '+k++;
   const hp=Math.max(1,+$('#fH').value||10),ac=Math.max(1,+$('#fA').value||12),iv=$('#fI').value===''?rollF('1d20').tot:+$('#fI').value;
   S.combat.enemies.push({name:n,hp,hpMax:hp,ac,init:iv,conds:[]});const P=S.combat.pos;const used=new Set(Object.values(P).map(p=>p.join()));
   for(let y=0;y<GH&&!P[n];y++)for(let x=GW-2;x>=0;x--)if(!used.has(x+','+y)){P[n]=[x,y];break}
   cNote(`${n} entre dans le combat (PV ${hp}, CA ${ac}, initiative ${iv}).`)});
-$('#combat').addEventListener('click',e=>{const b=e.target.closest('button');
+$('#combat').addEventListener('change',e=>{if(e.target.id==='terrT'){terrain=e.target.value}});
+$('#combat').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&gmBtn(b))return;
   const tk=e.target.closest('[data-tok]');if(tk){pick=pick===tk.dataset.tok?null:tk.dataset.tok;renderCombatPage();return}
-  const cl=e.target.closest('[data-cell]');if(cl&&pick){const[x,y]=cl.dataset.cell.split(',').map(Number);
+  const cl=e.target.closest('[data-cell]');
+  if(cl&&terrain){const k=cl.dataset.cell;S.combat.obs=S.combat.obs||{};if(terrain==='x')delete S.combat.obs[k];else S.combat.obs[k]=terrain;S.combat.terrEdit=true;save();renderCombatPage();return}
+  if(cl&&pick){const[x,y]=cl.dataset.cell.split(',').map(Number);
+    if(blockAt(x,y)){$('#cbMsg')&&($('#cbMsg').textContent=`Impossible : ${OBST[obAt(x,y)].n.toLowerCase()} infranchissable.`);return}
     const taken=Object.entries(S.combat.pos).some(([n,p])=>n!==pick&&p[0]===x&&p[1]===y);
-    if(!taken){const o=S.combat.pos[pick];S.combat.pos[pick]=[x,y];const d=o?Math.max(Math.abs(o[0]-x),Math.abs(o[1]-y))*1.5:0;const who=pick;pick=null;
-      cNote(`${who} se déplace en case ${x},${y}${d?` (${String(d).replace('.',',')} m)`:''}.`)}return}
+    if(!taken){const R=reach(pick),k=x+','+y,cost=R[k];const o=S.combat.pos[pick];S.combat.pos[pick]=[x,y];const who=pick;pick=null;const t=obAt(x,y);
+      cNote(`${who} se déplace en case ${x},${y}${cost!=null?` (${String(cost*1.5).replace('.',',')} m)`:' (au-delà de sa vitesse normale : Foncer ?)'}${t?`, dans : ${OBST[t].n.toLowerCase()}${OBST[t].h?' ('+OBST[t].h+')':''}`:''}.`)}return}
   if(!b)return;
   if(b.id==='cbStart'){S.combat={active:true,round:1,enemies:[],init:{},pos:{},start:S.story.length,turn:''};updateCombat({active:true,round:1,enemies:[],heroes_pos:[]});cNote('Début du combat. Ajoutez les ennemis ci-dessous.');return}
+  if(b.id==='terrB'){if(terrain){terrain=null;if(S.combat.terrEdit){delete S.combat.terrEdit;cNote('Le terrain du plan de combat a été modifié à la main.');return}}else{terrain='mur';pick=null}renderCombatPage();return}
+  if(b.dataset.act){doAct(b.dataset.act);return}
   if(b.id==='cbNext'){stepTurn(1);return}
   if(b.id==='cbPrev'){stepTurn(-1);return}
   if(b.id==='cbFull'){const s=$('#combat');if(document.fullscreenElement)document.exitFullscreen();else if(s.requestFullscreen)s.requestFullscreen().catch(()=>{});return}
@@ -702,7 +777,7 @@ const SCHEMA=obj({
   memory:str,
   check:obj({needed:{type:'boolean'},who:str,label:str,dice:str,bonus:int,dc:int}),
   heroes:{type:'array',items:obj({name:str,hp:int,gold:int,xp:int,items_add:{type:'array',items:str},items_remove:{type:'array',items:str},slots_used:{type:'array',items:int},conditions_add:{type:'array',items:str},conditions_remove:{type:'array',items:str}})},
-  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})}}),
+  combat:obj({active:{type:'boolean'},round:int,enemies:{type:'array',items:obj({name:str,hp:int,hpMax:int,ac:int,init:int,x:int,y:int,conditions:{type:'array',items:str}})},heroes_pos:{type:'array',items:obj({name:str,x:int,y:int})},obstacles:{type:'array',items:obj({type:{type:'string',enum:Object.keys(OBST)},x:int,y:int,w:int,h:int})}}),
   location:{type:'string',enum:[...PLACES.map(p=>p.id),'autre']},
   next:str,
   lore_cards:{type:'array',items:obj({name:str,type:str,keys:str,text:str})},
@@ -743,7 +818,7 @@ function jsonOf(t){t=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\
 async function askArt(p){const sample=await getSample();if(!sample)throw {code:'not_granted'};
   const fmt=`FORMAT DE RÉPONSE OBLIGATOIRE : réponds UNIQUEMENT par un objet JSON valide, sans texte avant ni après et sans bloc de code, qui respecte exactement ce schéma JSON (tous les champs sont requis ; mets des listes vides, "" ou 0 quand rien ne s'applique) :\n${JSON.stringify(SCHEMA)}`;
   const r=await sample([{role:'user',content:p.system+'\n\n'+fmt+'\n\n'+p.user}],{modelTier:TIER[SET.model]||'default',cache:false,
-    onText:({text})=>{const n=partialNarr(text);const lt=$('#liveT');if(n&&lt)lt.innerHTML=md(n)}});
+    onText:({text})=>{const n=partialNarr(text);if(n)document.querySelectorAll('.liveT').forEach(lt=>lt.innerHTML=md(n))}});
   S.usage.turns++;lastCost=null;
   if(r.truncated)throw {code:'truncated'};
   return jsonOf(r.text)}
@@ -773,7 +848,7 @@ async function askGM(){
     const stream=client.beta.messages.stream(params);
     let acc='';
     for await(const ev of stream){
-      if(ev.type==='content_block_delta'&&ev.delta.type==='text_delta'){acc+=ev.delta.text;const n=partialNarr(acc);const lt=$('#liveT');if(n&&lt)lt.innerHTML=md(n)}
+      if(ev.type==='content_block_delta'&&ev.delta.type==='text_delta'){acc+=ev.delta.text;const n=partialNarr(acc);if(n)document.querySelectorAll('.liveT').forEach(lt=>lt.innerHTML=md(n))}
     }
     const res=await stream.finalMessage();
     const u=res.usage||{};
