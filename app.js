@@ -823,8 +823,15 @@ $('#nOk').onclick=()=>{const name=$('#nN').value.trim()||'Aventurier';
   if(sc.type==='libre'){if(getKey())askGM();else openSet("Ajoutez votre clé API Claude : le Maître du Jeu va écrire la scène d'ouverture.")}};
 
 /* onglets */
+/* la feuille s'ajuste à la largeur de l'écran, comme une page qu'on regarde en entier */
+let pz=localStorage.getItem('dnd-paper-zoom')||'fit';
+function fitPaper(){const w=$('#pwrap').clientWidth;if(!w)return;const z=pz==='fit'?Math.min(1,w/1000):1;$('#paper').style.zoom=z;
+  for(const b of document.querySelectorAll('#pZoom button'))b.setAttribute('aria-pressed',b.dataset.z===pz)}
+$('#pZoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pz=b.dataset.z;try{localStorage.setItem('dnd-paper-zoom',pz)}catch(x){}fitPaper()});
+$('#pPrint').onclick=()=>window.print();
+addEventListener('resize',fitPaper);
 function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);
-  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;}
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper()}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 
 document.body.classList.toggle('big',!!SET.big);
@@ -836,7 +843,7 @@ const GUIDE=[
  ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
  ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
  ['2. Jouer un tour',"Écrivez ce que fait votre héros, dites-le avec « 🎤 Dicter », ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
- ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l'onglet Combat montre à toute la table le round, le tour en cours, les PV, les états et le plateau.'],
+ ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l’onglet Combat montre à toute la table le round, le tour en cours, les PV, les états et le plateau.'],
  ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
 let gi=0;
 function showGuide(i){gi=Math.max(0,Math.min(GUIDE.length-1,i));$('#gdT').textContent=GUIDE[gi][0];$('#gdP').textContent=GUIDE[gi][1];

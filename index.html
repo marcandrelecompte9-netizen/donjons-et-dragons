@@ -50,6 +50,8 @@
 <section id="combat" hidden><div id="cbBody"></div></section>
 
 <section id="sheet" hidden>
+  <div class="ptools"><div class="seg" id="pZoom" role="group" aria-label="Taille de la feuille"><button data-z="fit" aria-pressed="true">Ajuster à l'écran</button><button data-z="1" aria-pressed="false">Taille réelle</button></div><button id="pPrint">Imprimer la feuille</button></div>
+  <div class="pwrap" id="pwrap"><div class="paper" id="paper"><div class="page">
   <!-- en-tête, comme sur la feuille papier -->
   <div class="card cs-head">
     <div class="cs-name">
@@ -147,8 +149,9 @@
     </div>
   </div>
 
+  </div><!-- /page 1 -->
   <!-- page des sorts -->
-  <div class="card" id="slotsCard" hidden>
+  <div class="page card" id="slotsCard" hidden>
     <h2>Sorts</h2>
     <div class="spst" id="spSt"></div>
     <h3>Emplacements de sorts</h3>
@@ -159,6 +162,7 @@
     <div id="spL"></div>
     <div class="row" id="spAddRow" style="margin-top:10px"><select id="spSel" style="flex:1" aria-label="Sort à ajouter"></select><button id="spAdd">Ajouter</button></div>
   </div>
+  </div></div>
   <button id="rmHero" style="margin-top:16px" hidden>Retirer ce héros du groupe</button>
 </section>
 
@@ -250,7 +254,7 @@
   <label class="lab" for="nN">Nom</label><input id="nN" maxlength="40" placeholder="Nom du héros">
   <div class="f2" style="margin-top:8px"><div><label class="lab" for="nR">Race</label><select id="nR"></select></div><div><label class="lab" for="nC">Classe</label><select id="nC"></select></div></div>
   <label class="lab" for="nB" style="display:block;margin-top:8px">Passé (facultatif)</label><input id="nB" maxlength="120" placeholder="ex. ancien soldat qui fuit une dette">
-  <details class="paper"><summary>Recopier la fiche papier (facultatif)</summary>
+  <details class="frompaper"><summary>Recopier la fiche papier (facultatif)</summary>
     <p class="muted">Laissez vide pour les valeurs calculées. Les caractéristiques et compétences se corrigent ensuite dans l'onglet Personnage.</p>
     <div class="f3"><div><label class="lab" for="nL">Niveau</label><input id="nL" type="number" min="1" max="20" inputmode="numeric"></div><div><label class="lab" for="nH">PV max</label><input id="nH" type="number" min="1" inputmode="numeric"></div><div><label class="lab" for="nA">CA</label><input id="nA" type="number" min="1" inputmode="numeric"></div></div>
   </details>
