@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table de Donjons & Dragons</title>
+<meta name="description" content="Table de Donjons & Dragons en français avec un Maître du Jeu IA (Claude), fiche de personnage, lanceur de dés et journal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3eef8,#15101c);--panel:light-dark(#ffffff,#221a2d);--line:light-dark(#d9cfe6,#3a2f48);
+--ink:light-dark(#1b1424,#efe8f6);--mute:light-dark(#5d5070,#a99bbb);
+--mist:light-dark(#6c3fc4,#c3a2ff);--mistbg:light-dark(#ebe1fb,#2f2340);
+--blood:light-dark(#b8261f,#ff5d52);--gold:light-dark(#8a6200,#e7c060);--ok:light-dark(#2d7a3c,#7fd48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:8px 14px}
+button:hover{border-color:var(--mist)}
+button.pri{background:var(--mist);color:var(--bg);border-color:var(--mist);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mist);outline-offset:2px}
+input,textarea,select{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+textarea{resize:vertical}
+header{background:#1d1328;color:#efe8f6;border-bottom:3px solid #8b5cf6}
+.hd{max-width:1100px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(24px,5vw,36px);color:#fff}
+header .sub{color:#c9b6e6;font-size:15px}
+.stat{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:15px}
+.hpbar{width:120px;height:10px;background:#3a2f48;border-radius:6px;overflow:hidden}
+.hpbar i{display:block;height:100%;background:#ff5d52;transition:width .3s}
+.stat b{font-size:18px}
+nav{max-width:1100px;margin:auto;display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto}
+nav button{background:transparent;border:0;border-radius:10px 10px 0 0;color:#c9b6e6;padding:10px 16px;font-family:Cinzel,serif;font-weight:700;white-space:nowrap}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1100px;margin:auto;padding:18px 16px 40px}
+section[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.muted{color:var(--mute);font-size:15px}
+/* aventure */
+#feed{display:flex;flex-direction:column;gap:14px;min-height:50vh}
+.gm{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--mist);border-radius:4px 14px 14px 4px;padding:14px 16px}
+.gm p{margin:0 0 .7em}.gm p:last-child{margin:0}
+.gm .who{font-family:Cinzel,serif;color:var(--mist);font-size:14px;font-weight:700;margin-bottom:6px}
+.me{align-self:flex-end;max-width:85%;background:var(--mistbg);border-radius:14px 14px 4px 14px;padding:10px 14px}
+.roll{align-self:center;background:var(--panel);border:1px dashed var(--gold);color:var(--gold);border-radius:30px;padding:6px 16px;font-weight:700;text-align:center}
+.fx{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fx span{font-size:14px;border-radius:20px;padding:2px 10px;background:var(--mistbg)}
+.fx .neg{color:var(--blood)}.fx .pos{color:var(--ok)}
+.check{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px;border-radius:10px;background:var(--mistbg)}
+.check button{background:var(--gold);color:#1b1424;border-color:var(--gold);font-weight:700}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.choices button{font-size:15px;text-align:start}
+#think{color:var(--mist);font-style:italic}
+#think[hidden]{display:none}
+.say{position:sticky;bottom:0;background:var(--bg);padding:12px 0 4px;margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:8px}
+/* fiche */
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.abs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ab{text-align:center;border:1px solid var(--line);border-radius:12px;padding:8px}
+.ab label{font-size:13px;color:var(--mute);display:block}
+.ab input{text-align:center;padding:4px;min-height:40px}
+.ab button{margin-top:6px;width:100%;font-weight:700;font-size:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.f2 label,.lab{font-size:13px;color:var(--mute)}
+.sk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.sk select{min-height:36px;padding:4px;width:auto;font-size:14px}
+.sk button{min-height:36px;padding:4px 10px;font-weight:700}
+.big{font-size:44px;font-family:Cinzel,serif;font-weight:700;line-height:1}
+.hpctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hpctl input{width:80px}
+.wp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+/* dés */
+.dice{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.dice button{min-height:84px;font-family:Cinzel,serif;font-size:22px;font-weight:700;background:var(--mistbg)}
+.res{text-align:center;padding:24px 10px}
+.res .big{font-size:84px;color:var(--mist)}
+.res.crit .big{color:var(--gold)}.res.fail .big{color:var(--blood)}
+@media (prefers-reduced-motion:no-preference){.res.pop .big{animation:pop .35s ease-out}@keyframes pop{0%{transform:scale(.4) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}}
+.hist{list-style:none;padding:0;margin:0;max-height:360px;overflow:auto}
+.hist li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1}
+.seg button[aria-pressed=true]{background:var(--mist);color:var(--bg)}
+/* journal */
+.list{list-style:none;padding:0;margin:0 0 10px}
+.list li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.list li span{flex:1}
+.list li.done span{text-decoration:line-through;color:var(--mute)}
+.list .x{min-height:36px;padding:2px 10px;border:0;background:transparent;color:var(--mute)}
+.list input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--mist)}
+h2{font-size:22px;margin-bottom:12px}
+h3{font-size:17px;margin-bottom:8px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:420px}
+dialog::backdrop{background:#0008}
+#sync{font-size:13px;color:#c9b6e6}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div><h1>La Malédiction de Brumecreuse</h1><div class="sub">Table de Donjons & Dragons · <span id="sync">Chargement…</span></div></div>
+    <div class="stat"><b id="sName">Bobafett</b><span id="sHp"></span><div class="hpbar"><i id="sBar"></i></div><span id="sAc"></span><span id="sGold"></span></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-t="adv" aria-selected="true">Aventure</button>
+    <button role="tab" data-t="sheet">Personnage</button>
+    <button role="tab" data-t="dice">Dés</button>
+    <button role="tab" data-t="jour">Journal</button>
+  </nav>
+</header>
+<main>
+<section id="adv">
+  <div id="feed" aria-live="polite"></div>
+  <p id="think" hidden>Le Maître du Jeu réfléchit…</p>
+  <form class="say" id="sayF">
+    <textarea id="sayT" rows="2" placeholder="Que fait votre personnage ?"></textarea>
+    <button class="pri" id="sayB">Agir</button>
+  </form>
+  <div class="tools"><span class="muted" id="aiNote">Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.</span>
+    <span class="row"><button id="undoB">Annuler le dernier tour</button><button id="newB">Nouvelle partie</button><button id="setB">Réglages</button></span></div>
+</section>
+
+<section id="sheet" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2>Identité</h2>
+      <div class="f2">
+        <div><label for="cName">Nom</label><input id="cName" data-c="name"></div>
+        <div><label for="cRace">Race</label><input id="cRace" data-c="race"></div>
+        <div><label for="cCls">Classe</label><input id="cCls" data-c="cls"></div>
+        <div><label for="cLvl">Niveau</label><input id="cLvl" type="number" min="1" max="20" data-c="lvl"></div>
+        <div style="grid-column:1/-1"><label for="cBg">Passé</label><input id="cBg" data-c="bg"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Combat</h2>
+      <div class="row" style="gap:24px;margin-bottom:12px">
+        <div><div class="lab">Points de vie</div><div class="big"><span id="hpNow"></span><span class="muted"> / </span><span id="hpMaxV"></span></div></div>
+        <div><div class="lab">Classe d'armure</div><input id="cAc" type="number" data-c="ac" style="width:80px"></div>
+        <div><div class="lab">Bonus de maîtrise</div><div class="big" id="pb"></div></div>
+      </div>
+      <div class="hpctl"><input id="hpAmt" type="number" min="1" value="1" aria-label="Quantité"><button id="dmgB">Dégâts</button><button id="healB">Soins</button>
+        <label class="lab" for="cHpMax">PV max</label><input id="cHpMax" type="number" data-c="hpMax" style="width:80px"></div>
+      <h3 style="margin-top:16px">Armes</h3>
+      <div id="wps"></div>
+      <div class="row" style="margin-top:8px"><input id="wN" placeholder="Arme" style="flex:2"><input id="wD" placeholder="1d6" style="flex:1"><select id="wA" style="flex:1"><option value="dex">DEX</option><option value="for">FOR</option></select><button id="wAdd">Ajouter</button></div>
+    </div>
+    <div class="card">
+      <h2>Caractéristiques</h2>
+      <p class="muted" style="margin-top:-6px">Touchez le bonus pour lancer un test.</p>
+      <div class="abs" id="abs"></div>
+    </div>
+    <div class="card">
+      <h2>Compétences</h2>
+      <p class="muted" style="margin-top:-6px">Choisissez la maîtrise, puis touchez le bonus pour lancer.</p>
+      <div class="sk" id="sks"></div>
+    </div>
+    <div class="card">
+      <h2>Inventaire</h2>
+      <div class="row" style="margin-bottom:10px"><span class="lab">Pièces d'or</span><input id="cGold" type="number" min="0" data-c="gold" style="width:110px"></div>
+      <ul class="list" id="items"></ul>
+      <form class="row" id="itF"><input id="itI" placeholder="Nouvel objet" style="flex:1"><button>Ajouter</button></form>
+    </div>
+    <div class="card">
+      <h2>Capacités</h2>
+      <textarea id="cFeats" rows="7" data-c="feats"></textarea>
+    </div>
+  </div>
+</section>
+
+<section id="dice" hidden>
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px;gap:12px">
+        <div><div class="lab">Nombre</div><input id="dN" type="number" min="1" max="20" value="1" style="width:80px"></div>
+        <div><div class="lab">Bonus</div><input id="dM" type="number" value="0" style="width:90px"></div>
+        <div style="flex:1;min-width:220px"><div class="lab">Pour le d20</div><div class="seg" id="adv3"><button data-a="0" aria-pressed="true">Normal</button><button data-a="1" aria-pressed="false">Avantage</button><button data-a="-1" aria-pressed="false">Désavantage</button></div></div>
+      </div>
+      <div class="dice" id="dBtns"></div>
+      <form class="row" id="fF" style="margin-top:14px"><input id="fI" placeholder="Formule libre, ex. 2d6+1d4+3" style="flex:1"><button class="pri">Lancer</button></form>
+    </div>
+    <div class="card">
+      <div class="res" id="res"><div class="big" id="resN">–</div><div id="resD" class="muted">Choisissez un dé</div></div>
+      <h3>Historique</h3>
+      <ul class="hist" id="hist"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="jour" hidden>
+  <div class="grid">
+    <div class="card"><h2>Quêtes</h2><ul class="list" id="l-quest"></ul><form class="row" data-l="quest"><input placeholder="Nouvelle quête" style="flex:1"><button>Ajouter</button></form></div>
+    <div class="card"><h2>Personnages rencontrés</h2><ul class="list" id="l-npc"></ul><form class="row" data-l="npc"><input placeholder="Nom : note" style="flex:1"><button>Ajouter</button></form></div>
+    <div class="card"><h2>Indices</h2><ul class="list" id="l-clue"></ul><form class="row" data-l="clue"><input placeholder="Nouvel indice" style="flex:1"><button>Ajouter</button></form></div>
+    <div class="card"><h2>Notes libres</h2><textarea id="jNotes" rows="9" placeholder="Plans, soupçons, cartes griffonnées…"></textarea></div>
+  </div>
+  <p class="muted">Le Maître du Jeu IA ajoute lui-même les nouveaux PNJ, indices et quêtes au fil de l'histoire.</p>
+</section>
+</main>
+
+<dialog id="setD">
+  <h3>Réglages</h3>
+  <p class="muted">Le Maître du Jeu utilise l'API Claude avec votre propre clé. Créez-la sur console.anthropic.com (Settings, API Keys). Elle reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.</p>
+  <label class="lab" for="keyI">Clé API Claude</label>
+  <input id="keyI" type="password" autocomplete="off" placeholder="sk-ant-…">
+  <h3 style="margin-top:16px">Sauvegarde</h3>
+  <p class="muted">La partie est enregistrée dans ce navigateur. Exportez-la pour la garder ou la continuer sur un autre appareil.</p>
+  <div class="row"><button id="expB">Exporter la partie</button><label class="lab" for="impI" style="flex:1">Importer :<input id="impI" type="file" accept="application/json,.json"></label></div>
+  <p id="setMsg" class="muted"></p>
+  <div class="row" style="justify-content:flex-end"><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
+</dialog>
+<dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Annuler</button><button class="pri" id="dlgYes">Confirmer</button></div></dialog>
+
+<script type="module">
+import Anthropic from "https://esm.sh/@anthropic-ai/sdk@1.21.0";
+{
+const MODEL='claude-opus-5-5';
+const KEY_K='dnd-claude-key';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AB=[['for','Force','FOR'],['dex','Dextérité','DEX'],['con','Constitution','CON'],['int','Intelligence','INT'],['sag','Sagesse','SAG'],['cha','Charisme','CHA']];
+const SK=[['Acrobaties','dex'],['Arcanes','int'],['Athlétisme','for'],['Discrétion','dex'],['Dressage','sag'],['Escamotage','dex'],['Histoire','int'],['Intimidation','cha'],['Investigation','int'],['Médecine','sag'],['Nature','int'],['Perception','sag'],['Perspicacité','sag'],['Persuasion','cha'],['Religion','int'],['Représentation','cha'],['Survie','sag'],['Tromperie','cha']];
+const mod=v=>Math.floor(((+v||10)-10)/2);
+const sg=n=>(n>=0?'+':'')+n;
+const pbOf=l=>2+Math.floor(((+l||1)-1)/4);
+const K='dnd-brumecreuse-v1';
+
+const START=`La pluie tombe dru quand tu pousses la porte de l'**auberge du Crapaud Pendu**, la seule de Brumecreuse. La salle sent la bière tiède et le bois mouillé. Une dizaine de villageois boivent en silence. Personne ne rit.
+
+Derrière le comptoir, l'aubergiste **Grenouille** essuie nerveusement le même verre depuis une minute, les yeux tournés vers la fenêtre qui donne sur les marais.
+
+Dans un coin sombre, un **homme encapuchonné** joue seul aux dés. À sa ceinture pend une bourse bien remplie, et sur sa main tu aperçois un **tatouage d'œil violet**, de la même couleur que la brume.
+
+Sur le panneau d'affichage, l'avis du bourgmestre : *« 500 PO pour le retour de ma fille Élina. Disparue près du vieux moulin. »* En dessous, d'une écriture tremblante : *« N'y allez pas. »*
+
+Dehors, au loin, une **cloche** se met à sonner toute seule. Les villageois se figent. Que fais-tu, Bobafett ?`;
+
+function fresh(){return{v:1,
+ char:{name:'Bobafett',race:'Humain',cls:'Roublard',lvl:1,bg:'Chasseur de primes mercenaire',ab:{for:10,dex:16,con:14,int:12,sag:13,cha:14},hp:10,hpMax:10,ac:14,gold:15,
+  sk:{'Discrétion':2,'Perception':1,'Tromperie':1,'Acrobaties':1,'Escamotage':1},
+  weapons:[{n:'Rapière',a:'dex',d:'1d8'},{n:'Arc court',a:'dex',d:'1d6'},{n:'Dague de lancer',a:'dex',d:'1d4'}],
+  items:['Outils de voleur (expertise : +7)','Armure de cuir','Cape sombre','Corde de 15 m','2 dagues de lancer'],
+  feats:"Attaque sournoise : +1d6 dégâts une fois par tour si vous avez l'avantage, ou si un allié est à côté de la cible.\nExpertise : Discrétion et outils de voleur (bonus de maîtrise doublé).\nJargon des voleurs : langage secret des bas-fonds."},
+ journal:{quest:[{t:"Retrouver Élina, la fille du bourgmestre (500 PO). Vue près du vieux moulin."}],npc:[{t:"Grenouille : l'aubergiste du Crapaud Pendu, très nerveuse"},{t:"L'homme encapuchonné : tatouage d'œil violet, bourse pleine"}],clue:[{t:"La brume violette rend les gens vides ; ils murmurent « Vhaëzrith »"},{t:"Quelqu'un a écrit « N'y allez pas » sous l'avis de recherche"}],notes:''},
+ story:[{r:'gm',t:START,ch:["Parler à Grenouille","S'asseoir face à l'homme encapuchonné","Sortir voir d'où vient la cloche"]}],
+ rolls:[]}}
+
+let S;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.char)S=fresh();
+
+/* ---------- sauvegarde (navigateur) ---------- */
+const setSync=t=>$('#sync').textContent=t;
+function save(){
+  if(S.story.length>80)S.story=S.story.slice(-80);
+  if(S.rolls.length>40)S.rolls=S.rolls.slice(-40);
+  try{localStorage.setItem(K,JSON.stringify(S));setSync('Sauvegardé dans ce navigateur')}catch(e){setSync('Sauvegarde impossible dans ce navigateur')}
+}
+
+/* ---------- dés ---------- */
+const d=n=>1+Math.floor(Math.random()*n);
+function rollF(f,adv=0){
+  const s=String(f).replace(/\s+/g,'').toLowerCase().replace(/^d/,'1d');
+  if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(s))return null;
+  let tot=0,parts=[],nat=null,onlyD20=true,cnt=0;
+  for(const m of s.matchAll(/([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g)){
+    if(m[3]){const sgn=m[1]==='-'?-1:1,n=Math.min(+(m[2]||1),50),f=+m[3];
+      for(let i=0;i<n;i++){cnt++;
+        if(f===20&&n===1&&adv){const a=d(20),b=d(20),k=adv>0?Math.max(a,b):Math.min(a,b);parts.push(`d20(${a},${b})→${k}`);tot+=sgn*k;nat=k}
+        else{const r=d(f);parts.push(`d${f}:${r}`);tot+=sgn*r;if(f===20)nat=r}
+        if(f!==20)onlyD20=false}}
+    else if(m[5]){const v=(m[4]==='-'?-1:1)*+m[5];tot+=v;parts.push(sg(v))}
+  }
+  if(!(onlyD20&&cnt===1))nat=null;
+  return{tot,det:parts.join(' '),nat};
+}
+function record(label,r){
+  S.rolls.push({l:label,tot:r.tot,det:r.det,nat:r.nat});save();
+  const box=$('#res');box.className='res';void box.offsetWidth;
+  box.classList.add('pop');if(r.nat===20)box.classList.add('crit');if(r.nat===1)box.classList.add('fail');
+  $('#resN').textContent=r.tot;
+  $('#resD').textContent=label+' · '+r.det+(r.nat===20?' · Réussite critique !':r.nat===1?' · Échec critique !':'');
+  renderHist();
+}
+function renderHist(){
+  $('#hist').innerHTML=S.rolls.slice().reverse().map(x=>`<li><span>${esc(x.l)}<br><span class="muted">${esc(x.det)}</span></span><b>${esc(x.tot)}</b></li>`).join('')||'<li class="muted">Aucun jet pour l\'instant</li>';
+}
+let advMode=0;
+$('#dBtns').innerHTML=[4,6,8,10,12,20,100].map(f=>`<button data-f="${f}">d${f}</button>`).join('');
+$('#dBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const n=Math.max(1,Math.min(20,+$('#dN').value||1)),m=+$('#dM').value||0,f=+b.dataset.f;
+  const form=`${n}d${f}${m?sg(m):''}`;const r=rollF(form,f===20&&n===1?advMode:0);
+  record(form+(f===20&&n===1&&advMode?(advMode>0?' (avantage)':' (désavantage)'):''),r);});
+$('#adv3').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;advMode=+b.dataset.a;
+  for(const x of $('#adv3').children)x.setAttribute('aria-pressed',x===b)});
+$('#fF').addEventListener('submit',e=>{e.preventDefault();const f=$('#fI').value;const r=rollF(f,advMode);
+  if(!r){$('#resD').textContent='Formule non reconnue. Exemple : 2d6+3';return}record(f,r)});
+
+/* ---------- fiche ---------- */
+const C=()=>S.char;
+const skB=(name,ab)=>mod(C().ab[ab])+(C().sk[name]||0)*pbOf(C().lvl);
+function renderTop(){
+  const c=C();$('#sName').textContent=c.name||'Héros';
+  $('#sHp').textContent=`PV ${c.hp}/${c.hpMax}`;$('#sBar').style.width=Math.max(0,Math.min(100,c.hp/c.hpMax*100))+'%';
+  $('#sAc').textContent=`CA ${c.ac}`;$('#sGold').textContent=`${c.gold} po`;
+  $('#hpNow').textContent=c.hp;$('#hpMaxV').textContent=c.hpMax;$('#pb').textContent=sg(pbOf(c.lvl));
+}
+function renderSheet(){
+  const c=C();
+  for(const el of document.querySelectorAll('[data-c]'))if(document.activeElement!==el)el.value=c[el.dataset.c]??'';
+  $('#abs').innerHTML=AB.map(([k,n,a])=>`<div class="ab"><label for="ab-${k}">${n}</label><input id="ab-${k}" type="number" min="1" max="30" data-ab="${k}" value="${esc(c.ab[k])}"><button data-rab="${k}" aria-label="Test de ${n}">${sg(mod(c.ab[k]))}</button></div>`).join('');
+  $('#sks').innerHTML=SK.map(([n,a])=>`<select data-sk="${esc(n)}" aria-label="Maîtrise ${esc(n)}"><option value="0"${!c.sk[n]?' selected':''}>–</option><option value="1"${c.sk[n]==1?' selected':''}>Maîtrise</option><option value="2"${c.sk[n]==2?' selected':''}>Expertise</option></select><span>${esc(n)} <span class="muted">${AB.find(x=>x[0]===a)[2]}</span></span><button data-rsk="${esc(n)}">${sg(skB(n,a))}</button>`).join('');
+  $('#wps').innerHTML=c.weapons.map((w,i)=>{const m=mod(c.ab[w.a]);return`<div class="wp"><span><b>${esc(w.n)}</b><br><span class="muted">Attaque ${sg(m+pbOf(c.lvl))} · Dégâts ${esc(w.d)}${sg(m)}</span></span><button data-wat="${i}">Attaque</button><button data-wdg="${i}">Dégâts</button></div>`}).join('');
+  $('#items').innerHTML=c.items.map((t,i)=>`<li><span>${esc(t)}</span><button class="x" data-it="${i}" aria-label="Retirer">✕</button></li>`).join('');
+  renderTop();
+}
+$('#sheet').addEventListener('input',e=>{const el=e.target;
+  if(el.dataset.c){const k=el.dataset.c;C()[k]=['lvl','ac','hpMax','gold'].includes(k)?(+el.value||0):el.value;
+    if(k==='hpMax')C().hp=Math.min(C().hp,C().hpMax);save();renderTop();}
+  if(el.dataset.ab){C().ab[el.dataset.ab]=+el.value||10;save();clearTimeout(el._t);el._t=setTimeout(()=>{if(document.activeElement!==el)renderSheet()},600)}});
+$('#sheet').addEventListener('change',e=>{const el=e.target;
+  if(el.dataset.sk){C().sk[el.dataset.sk]=+el.value;save();renderSheet()}
+  if(el.dataset.ab)renderSheet();});
+function toDice(r){go('dice');}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=C();
+  if(b.dataset.rab){const k=b.dataset.rab;record('Test de '+AB.find(x=>x[0]===k)[1],rollF('1d20'+sg(mod(c.ab[k])),advMode));go('dice')}
+  if(b.dataset.rsk){const n=b.dataset.rsk,a=SK.find(x=>x[0]===n)[1];record(n,rollF('1d20'+sg(skB(n,a)),advMode));go('dice')}
+  if(b.dataset.wat){const w=c.weapons[+b.dataset.wat];record('Attaque : '+w.n,rollF('1d20'+sg(mod(c.ab[w.a])+pbOf(c.lvl)),advMode));go('dice')}
+  if(b.dataset.wdg){const w=c.weapons[+b.dataset.wdg];const r=rollF(w.d+sg(mod(c.ab[w.a])));if(r){record('Dégâts : '+w.n,r);go('dice')}}
+  if(b.dataset.it){c.items.splice(+b.dataset.it,1);save();renderSheet()}
+});
+$('#dmgB').onclick=()=>{C().hp=Math.max(0,C().hp-(+$('#hpAmt').value||0));save();renderTop()};
+$('#healB').onclick=()=>{C().hp=Math.min(C().hpMax,C().hp+(+$('#hpAmt').value||0));save();renderTop()};
+$('#wAdd').onclick=()=>{const n=$('#wN').value.trim(),dd=$('#wD').value.trim()||'1d6';if(!n)return;
+  if(!rollF(dd)){$('#wD').value='';$('#wD').placeholder='ex. 1d8';return}
+  C().weapons.push({n,a:$('#wA').value,d:dd});$('#wN').value='';$('#wD').value='';save();renderSheet()};
+$('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').value.trim();if(!v)return;C().items.push(v);$('#itI').value='';save();renderSheet()});
+
+/* ---------- journal ---------- */
+function renderJ(){
+  for(const k of ['quest','npc','clue'])
+    $('#l-'+k).innerHTML=S.journal[k].map((x,i)=>`<li class="${x.d?'done':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${esc(x.t)}</span><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`).join('')||'<li class="muted">Rien pour l\'instant</li>';
+  if(document.activeElement!==$('#jNotes'))$('#jNotes').value=S.journal.notes||'';
+}
+$('#jour').addEventListener('submit',e=>{e.preventDefault();const f=e.target,i=f.querySelector('input'),v=i.value.trim();if(!v)return;S.journal[f.dataset.l].push({t:v});i.value='';save();renderJ()});
+$('#jour').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const[k,i]=b.dataset.del.split(':');S.journal[k].splice(+i,1);save();renderJ()});
+$('#jour').addEventListener('change',e=>{if(e.target.dataset.q){S.journal.quest[+e.target.dataset.q].d=e.target.checked;save();renderJ()}});
+$('#jNotes').addEventListener('input',e=>{S.journal.notes=e.target.value;save()});
+
+/* ---------- aventure ---------- */
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+let busy=false;
+const getKey=()=>{try{return localStorage.getItem(KEY_K)||''}catch(e){return ''}};
+function renderFeed(){
+  const last=S.story.length-1;
+  $('#feed').innerHTML=S.story.map((m,i)=>{
+    if(m.r==='me')return`<div class="me">${esc(m.t)}</div>`;
+    if(m.r==='roll')return`<div class="roll">🎲 ${esc(m.t)}</div>`;
+    let h=`<div class="gm"><div class="who">Maître du Jeu</div>${md(m.t)}`;
+    if(m.fx&&m.fx.length)h+=`<div class="fx">${m.fx.map(f=>`<span class="${f.c||''}">${esc(f.t)}</span>`).join('')}</div>`;
+    if(i===last&&m.ck)h+=`<div class="check"><span>Jet demandé : <b>${esc(m.ck.label)}</b> (${esc(m.ck.dice||'1d20')}${sg(+m.ck.bonus||0)})${m.ck.dc?` · DD ${esc(m.ck.dc)}`:''}</span><button data-ck="1">Lancer les dés</button></div>`;
+    if(i===last&&!m.ck&&m.ch&&m.ch.length)h+=`<div class="choices">${m.ch.map((c,j)=>`<button data-ch="${j}">${esc(c)}</button>`).join('')}</div>`;
+    return h+'</div>';
+  }).join('');
+  $('#think').hidden=!busy;
+  $('#sayB').disabled=busy;
+}
+$('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const m=S.story[S.story.length-1];
+  if(b.dataset.ck){const ck=m.ck,adv=/1d20/.test(ck.dice||'1d20')?advMode:0;
+    const r=rollF((ck.dice||'1d20')+sg(+ck.bonus||0),adv)||rollF('1d20'+sg(+ck.bonus||0),adv);
+    record(ck.label,r);
+    const txt=`${ck.label} : ${r.det} = ${r.tot}`+(r.nat===20?' (réussite critique !)':r.nat===1?' (échec critique !)':'');
+    delete m.ck;S.story.push({r:'roll',t:txt});save();askGM();}
+  if(b.dataset.ch){send(m.ch[+b.dataset.ch])}
+});
+function send(t){t=t.trim();if(!t||busy)return;if(!getKey()){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');return}S.story.push({r:'me',t});$('#sayT').value='';save();askGM()}
+$('#sayF').addEventListener('submit',e=>{e.preventDefault();send($('#sayT').value)});
+$('#sayT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send($('#sayT').value)}});
+
+function sheetText(){
+  const c=C(),pb=pbOf(c.lvl);
+  return `${c.name}, ${c.race} ${c.cls} niveau ${c.lvl}. Passé : ${c.bg}. PV ${c.hp}/${c.hpMax}, CA ${c.ac}, ${c.gold} po, bonus de maîtrise ${sg(pb)}.
+Caractéristiques : ${AB.map(([k,,a])=>`${a} ${c.ab[k]} (${sg(mod(c.ab[k]))})`).join(', ')}.
+Compétences (bonus total) : ${SK.map(([n,a])=>`${n} ${sg(skB(n,a))}`).join(', ')}. Outils de voleur ${sg(mod(c.ab.dex)+(c.cls.toLowerCase().includes('roublard')?2*pb:pb))}.
+Armes : ${c.weapons.map(w=>`${w.n} (attaque ${sg(mod(c.ab[w.a])+pb)}, dégâts ${w.d}${sg(mod(c.ab[w.a]))})`).join(', ')}.
+Inventaire : ${c.items.join(' ; ')}.
+Capacités : ${c.feats.replace(/\n/g,' ')}`;
+}
+function prompt(){
+  const j=S.journal;
+  const hist=S.story.slice(-24).map(m=>(m.r==='gm'?'MJ : ':m.r==='roll'?'JET DU JOUEUR : ':'JOUEUR : ')+m.t).join('\n\n');
+  return {system:`Tu es le Maître du Jeu d'une partie de Donjons & Dragons 5e, en français, pour un seul joueur. Tu tutoies le joueur.
+
+CAMPAGNE « La Malédiction de Brumecreuse » : depuis trois lunes, une brume violette sort la nuit des marais autour du village de Brumecreuse. Ceux qui y entrent reviennent vides et murmurent « Vhaëzrith ». Élina, fille du bourgmestre, a disparu près du vieux moulin (récompense 500 PO).
+SECRET DU MJ (à révéler peu à peu, par indices) : Vhaëzrith est un ancien dragon de brume endormi sous les marais. Le Culte de l'Œil Violet (tatouage d'œil violet) enlève des villageois pour voler leurs souvenirs et réveiller le dragon ; Élina est retenue dans les caves inondées sous le vieux moulin pour le rituel de la prochaine nouvelle lune. Grenouille l'aubergiste sait des choses mais a peur : son fils est l'un des « vides ». Fais avancer l'histoire en trois actes (enquête au village, marais et moulin, confrontation avec le culte puis réveil du dragon) avec des choix qui comptent.
+
+RÈGLES DE MJ :
+- Raconte de façon vivante en 2 à 4 courts paragraphes, avec sens, dialogues de PNJ et ambiance. Termine sur une situation ouverte. Ne décide jamais des actions, paroles ou pensées du joueur.
+- Si l'action du joueur est incertaine (discrétion, vol, persuasion, attaque, perception…), raconte seulement la tentative et demande un jet dans "check" ; ne raconte PAS le résultat. Utilise le bonus exact de la fiche. Pour une attaque, demande d'abord le jet d'attaque (DD = CA de l'ennemi), puis, si elle touche, un jet de dégâts ("dice" comme "1d8+1d6" si attaque sournoise, "dc": 0).
+- Si le dernier message est un JET DU JOUEUR, raconte la conséquence (réussite si total ≥ DD ; 20 naturel = critique).
+- Tu lances toi-même les dés des ennemis et les annonces dans le récit (ex. « Le cultiste attaque : 16 contre ta CA 14, touché, 5 dégâts »). Combat dangereux mais juste ; à 0 PV le héros tombe inconscient.
+- Reporte les effets dans les champs : "hp" (variation des PV, négative pour des dégâts), "gold" (variation d'or), objets gagnés ou perdus, nouveaux PNJ, indices et quêtes (seulement les nouveautés, pas ce qui est déjà au journal).
+- "choices" : 3 actions courtes que le joueur pourrait tenter (vide si un jet est demandé).
+- "check" : mets "needed" à true seulement quand tu demandes un jet ; sinon false, avec label "", dice "1d20", bonus 0 et dc 0. "dc" vaut 0 quand il n'y a pas de DD (jet de dégâts).
+- Narration : **gras** permis, paragraphes séparés par une ligne vide.`,
+  user:`FICHE DU JOUEUR :
+${sheetText()}
+
+JOURNAL : Quêtes : ${j.quest.map(q=>q.t+(q.d?' (terminée)':'')).join(' ; ')||'aucune'}. PNJ : ${j.npc.map(x=>x.t).join(' ; ')||'aucun'}. Indices : ${j.clue.map(x=>x.t).join(' ; ')||'aucun'}.
+
+HISTOIRE RÉCENTE :
+${hist}
+
+Réponds en tant que Maître du Jeu à la dernière entrée de l'histoire.`};
+}
+function applyFx(o){
+  const c=C(),fx=[];
+  const hp=Math.round(+o.hp||0);if(hp){const b=c.hp;c.hp=Math.max(0,Math.min(c.hpMax,c.hp+hp));fx.push({t:`${sg(c.hp-b)} PV`,c:hp<0?'neg':'pos'});if(c.hp===0)fx.push({t:'Inconscient !',c:'neg'})}
+  const g=Math.round(+o.gold||0);if(g){c.gold=Math.max(0,c.gold+g);fx.push({t:`${sg(g)} po`,c:g<0?'neg':'pos'})}
+  for(const it of [].concat(o.items_add||[]))if(typeof it==='string'&&it){c.items.push(it);fx.push({t:'Objet : '+it,c:'pos'})}
+  for(const it of [].concat(o.items_remove||[]))if(typeof it==='string'){const i=c.items.findIndex(x=>x.toLowerCase().includes(it.toLowerCase())||it.toLowerCase().includes(x.toLowerCase()));if(i>=0){fx.push({t:'Perdu : '+c.items[i],c:'neg'});c.items.splice(i,1)}}
+  for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t});fx.push({t:'Nouveau PNJ : '+n.name})}}
+  for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl});fx.push({t:'Nouvel indice'})}
+  for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{S.journal.quest.push({t:q.title,d:!!q.done});fx.push({t:'Nouvelle quête'})}}
+  return fx;
+}
+const str={type:'string'},int={type:'integer'};
+const obj=(props)=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false});
+const SCHEMA=obj({
+  narration:str,
+  check:obj({needed:{type:'boolean'},label:str,dice:str,bonus:int,dc:int}),
+  hp:int,gold:int,
+  items_add:{type:'array',items:str},items_remove:{type:'array',items:str},
+  npcs:{type:'array',items:obj({name:str,note:str})},
+  clues:{type:'array',items:str},
+  quests:{type:'array',items:obj({title:str,done:{type:'boolean'}})},
+  choices:{type:'array',items:str}
+});
+function errText(e){
+  if(e instanceof Anthropic.AuthenticationError)return 'Clé API refusée. Vérifiez-la dans les réglages.';
+  if(e instanceof Anthropic.PermissionDeniedError)return 'Cette clé API n\'a pas accès au modèle. Vérifiez votre compte sur console.anthropic.com.';
+  if(e instanceof Anthropic.RateLimitError)return 'Trop de demandes. Attendez un moment puis réessayez.';
+  if(e instanceof Anthropic.BadRequestError)return 'Demande refusée par l\'API : '+(e.message||'');
+  if(e instanceof Anthropic.APIConnectionError)return 'Connexion à Claude impossible. Vérifiez votre réseau.';
+  if(e instanceof Anthropic.APIError)return 'Erreur de l\'API Claude ('+(e.status||'?')+'). Réessayez.';
+  return 'Le Maître du Jeu n\'a pas pu répondre. Réessayez.';
+}
+async function askGM(){
+  const key=getKey();
+  if(!key){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');renderFeed();return}
+  busy=true;$('#aiNote').textContent='';renderFeed();$('#think').scrollIntoView({block:'end',behavior:'smooth'});
+  let o=null,err='';
+  try{
+    const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
+    const p=prompt();
+    const res=await client.beta.messages.create({
+      model:MODEL,max_tokens:16000,
+      betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+      output_config:{effort:'medium',format:{type:'json_schema',schema:SCHEMA}},
+      system:p.system,
+      messages:[{role:'user',content:p.user}]
+    });
+    if(res.stop_reason==='refusal')err='Le Maître du Jeu a refusé de continuer cette scène. Essayez une autre action.';
+    else if(res.stop_reason==='max_tokens')err='Réponse trop longue, coupée. Réessayez.';
+    else{const t=res.content.filter(b=>b.type==='text').map(b=>b.text).join('');o=JSON.parse(t)}
+  }catch(e){err=e instanceof SyntaxError?'Réponse illisible du Maître du Jeu. Réessayez.':errText(e)}
+  busy=false;
+  if(o&&typeof o==='object'&&o.narration){
+    const c=o.check;
+    const ck=c&&c.needed&&c.label?{label:String(c.label),dice:rollF(c.dice||'1d20')?String(c.dice||'1d20'):'1d20',bonus:Math.round(+c.bonus||0),dc:c.dc>0?Math.round(+c.dc):null}:null;
+    const fx=applyFx(o);
+    S.story.push({r:'gm',t:String(o.narration),fx,ck,ch:ck?[]:[].concat(o.choices||[]).filter(x=>typeof x==='string').slice(0,4)});
+    save();renderSheet();renderJ();
+  }else{$('#aiNote').textContent=(err||'Réponse illisible du Maître du Jeu.')+' Touchez « Relancer » pour réessayer.';showRetry(true)}
+  renderFeed();
+  const g=document.querySelectorAll('#feed .gm');if(g.length)g[g.length-1].scrollIntoView({block:'start',behavior:'smooth'});
+}
+function showRetry(on){let b=$('#retryB');if(!b){b=document.createElement('button');b.id='retryB';b.textContent='Relancer';b.onclick=()=>{showRetry(false);askGM()};$('#aiNote').after(b)}b.hidden=!on}
+
+/* réglages */
+function openSet(msg){$('#keyI').value=getKey();$('#setMsg').textContent=msg||'';$('#setD').showModal()}
+$('#setB').onclick=()=>openSet();
+$('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())}catch(e){}$('#setD').close();updNote()};
+$('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
+$('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!v.char||!v.story)throw 0;S=v;save();renderAll();$('#setMsg').textContent='Partie importée.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
+function updNote(){$('#aiNote').textContent=getKey()?'Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.':'Ajoutez votre clé API Claude dans les Réglages pour jouer avec le Maître du Jeu.'}
+
+/* annuler / nouvelle partie */
+function ask(t,p,fn){$('#dlgT').textContent=t;$('#dlgP').textContent=p;const d=$('#dlg');d.showModal();
+  $('#dlgYes').onclick=()=>{d.close();fn()};$('#dlgNo').onclick=()=>d.close()}
+$('#undoB').onclick=()=>{if(busy)return;let i=S.story.length-1;while(i>0&&S.story[i].r!=='me')i--;
+  if(i<=0)return;ask('Annuler le dernier tour ?','Votre dernière action et la réponse du Maître du Jeu seront retirées. Les PV, l\'or et les objets déjà modifiés restent tels quels.',()=>{const t=S.story[i].t;S.story=S.story.slice(0,i);save();renderFeed();$('#sayT').value=t})};
+$('#newB').onclick=()=>ask('Recommencer une nouvelle partie ?','L\'histoire, le journal et la fiche reviennent au début, avec Bobafett à l\'auberge.',()=>{S=fresh();save();renderAll()});
+
+/* onglets */
+function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
+
+function renderAll(){renderSheet();renderJ();renderHist();renderFeed()}
+renderAll();
+
+updNote();save();
+}
+</script>
+</body>
+</html>
