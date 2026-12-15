@@ -72,3 +72,9 @@ La clé est gardée dans le `localStorage` du navigateur et n'est envoyée qu'à
 - HTML, CSS et JavaScript, sans étape de build. `sw.js` garde le site en cache pour le hors ligne.
 - SDK officiel `@anthropic-ai/sdk` (1.21.0) chargé depuis esm.sh, avec `dangerouslyAllowBrowser: true`.
 - Modèle `claude-opus-5-5` par défaut (Sonnet 5.5 et Haiku 5.5 au choix), effort `medium`, prompt système en cache (`cache_control`), réponse en streaming, sortie JSON structurée (`output_config.format`) et repli automatique côté serveur si une scène est refusée (`fallbacks: "default"`, sauf pour Haiku).
+
+## Version claude.ai (sans clé API)
+
+La même application existe en « artefact » sur claude.ai : le Maître du Jeu utilise alors le forfait Claude de la personne connectée (aucune clé API), les parties sont gardées dans son compte claude.ai (retrouvées sur tous ses appareils) et la dictée passe par celle de claude.ai. Chaque tour du Maître du Jeu compte dans les limites d'utilisation du forfait.
+
+Pour la construire : `./tools/build-artifact.sh` crée `dist-artifact/` (même code, avec le drapeau `<meta name="app-mode" content="artifact">`), à publier comme artefact.

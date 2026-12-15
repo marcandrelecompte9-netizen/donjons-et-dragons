@@ -50,7 +50,7 @@
 <section id="combat" hidden><div id="cbBody"></div></section>
 
 <section id="sheet" hidden>
-  <div class="ptools"><div class="seg" id="pZoom" role="group" aria-label="Taille de la feuille"><button data-z="fit" aria-pressed="true">Ajuster à l'écran</button><button data-z="1" aria-pressed="false">Taille réelle</button></div><button id="pPrint">Imprimer la feuille</button></div>
+  <div class="ptools"><div class="seg" id="pZoom" role="group" aria-label="Taille de la feuille"><button data-z="fit" aria-pressed="true">Ajuster à l'écran</button><button data-z="1" aria-pressed="false">Taille réelle</button></div><button id="pPrint" class="apiOnly">Imprimer la feuille</button></div>
   <div class="pwrap" id="pwrap"><div class="paper" id="paper"><div class="page">
   <!-- en-tête, comme sur la feuille papier -->
   <div class="card cs-head">
@@ -221,9 +221,10 @@
 
 <dialog id="setD">
   <h3>Réglages</h3>
-  <p class="muted">Le Maître du Jeu utilise l'API Claude avec votre propre clé. Créez-la sur console.anthropic.com (Settings, API Keys). Elle reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.</p>
+  <div class="apiOnly"><p class="muted">Le Maître du Jeu utilise l'API Claude avec votre propre clé. Créez-la sur console.anthropic.com (Settings, API Keys). Elle reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.</p>
   <label class="lab" for="keyI">Clé API Claude</label>
-  <input id="keyI" type="password" autocomplete="off" placeholder="sk-ant-…">
+  <input id="keyI" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+  <p class="muted artOnly">Le Maître du Jeu utilise votre forfait Claude : aucune clé n'est nécessaire. Chaque tour compte dans les limites d'utilisation de votre forfait.</p>
   <h3 style="margin-top:16px">Cette partie : consignes au Maître du Jeu</h3>
   <div class="f2">
     <div><label class="lab" for="gTone">Ton</label><input id="gTone" list="tones" maxlength="60"><datalist id="tones"><option>Épique et sombre</option><option>Héroïque et lumineux</option><option>Horreur</option><option>Humour et légèreté</option><option>Mystère et enquête</option><option>Pour enfants</option></datalist></div>
@@ -234,7 +235,7 @@
   <label class="lab" for="gExtra" style="display:block;margin-top:8px">Autres consignes</label>
   <textarea id="gExtra" rows="2" maxlength="800" placeholder="ex. Beaucoup de dialogues, des énigmes, pas de combat avant l'acte 2."></textarea>
   <h3 style="margin-top:16px">Maître du Jeu</h3>
-  <label class="lab" for="mSel">Modèle Claude</label>
+  <label class="lab" for="mSel"><span class="apiOnly">Modèle Claude</span><span class="artOnly">Qualité du récit</span></label>
   <select id="mSel"></select>
   <label class="tog"><input type="checkbox" id="vChk"> Lire le récit à voix haute</label>
   <label class="tog"><input type="checkbox" id="sChk"> Bruit des dés</label>
@@ -243,10 +244,11 @@
   <p id="useT" class="muted"></p>
   <h3 style="margin-top:16px">Mes parties</h3>
   <ul class="list camps" id="camps"></ul>
-  <p class="muted">Les parties sont enregistrées dans ce navigateur. Exportez-en une pour la garder ou la continuer sur un autre appareil.</p>
+  <p class="muted apiOnly">Les parties sont enregistrées dans ce navigateur. Exportez-en une pour la garder ou la continuer sur un autre appareil.</p>
+  <p class="muted artOnly">Les parties sont enregistrées dans votre compte Claude : vous les retrouvez sur tous vos appareils. Pour reprendre une partie du site GitHub, exportez-la là-bas, puis importez le fichier ici.</p>
   <div class="row"><button id="expB">Exporter la partie</button><label class="lab" for="impI" style="flex:1">Importer :<input id="impI" type="file" accept="application/json,.json"></label></div>
   <p id="setMsg" class="muted"></p>
-  <div class="row" style="justify-content:flex-end"><button id="guideB">Revoir le guide</button><button id="keyDel">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
+  <div class="row" style="justify-content:flex-end"><button id="guideB">Revoir le guide</button><button id="keyDel" class="apiOnly">Effacer la clé</button><button class="pri" id="setOk">Enregistrer</button></div>
 </dialog>
 <dialog id="newD">
   <h3 id="newT">Nouvelle partie</h3>

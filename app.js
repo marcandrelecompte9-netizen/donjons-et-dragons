@@ -3,6 +3,10 @@ const SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.21.0";
 let Anthropic=null;
 async function loadSdk(){if(!Anthropic)Anthropic=(await import(SDK_URL)).default;return Anthropic}
 {
+const ART=(document.querySelector('meta[name=app-mode]')||{}).content==='artifact';
+if(ART)document.body.classList.add('art');
+const TIER={'claude-opus-5-5':'complex','claude-sonnet-5-5':'default','claude-haiku-5-5':'quick'};
+const TIER_N={'claude-opus-5-5':'Le plus riche (consomme plus de votre forfait)','claude-sonnet-5-5':'Équilibré','claude-haiku-5-5':'Rapide et léger'};
 const MODELS={
   'claude-opus-5-5':{n:'Claude Opus 5.5 : le meilleur récit',in:4,out:20,cr:0.2,fb:true},
   'claude-sonnet-5-5':{n:'Claude Sonnet 5.5 : plus rapide, environ 2 fois moins cher',in:2,out:10,cr:0.1,fb:true},
@@ -64,6 +68,10 @@ function fresh(c,sc){c=c||buildChar('Bobafett','Humain','Roublard','Chasseur de 
  story:[{r:'gm',t:startText(c.name),ch:["Parler à Grenouille","S'asseoir face à l'homme encapuchonné","Sortir voir d'où vient la cloche"]}],
  rolls:[]}}
 
+let booted=false;const MEM={};
+let DB=null,COL=null,dbReady=false,dbT=null,dbBusy=false,dbAgain=false;const imgSent={};
+
+const readCamp=id=>{let v=null;try{v=JSON.parse(localStorage.getItem(keyOf(id)))}catch(e){}return v||(MEM[id]?JSON.parse(JSON.stringify(MEM[id])):null)};
 const keyOf=id=>id==='v1'?K:'dnd-camp-'+id;
 let IDX=null;try{IDX=JSON.parse(localStorage.getItem(IDX_K))}catch(e){}
 if(!IDX||!IDX.list||!IDX.list.length)IDX={cur:'v1',list:[{id:'v1',name:'',at:Date.now()}]};
@@ -101,6 +109,7 @@ function save(){
   if(S.rolls.length>40)S.rolls=S.rolls.slice(-40);
   for(const h of S.party)if(h.hp>0){h.ds={s:0,f:0};h.stable=false;h.dead=false}
   const ent=IDX.list.find(x=>x.id===IDX.cur);if(ent){ent.name=campName();ent.at=Date.now()}
+  if(booted)IDX.at=Date.now();MEM[IDX.cur]=S;dbLater();
   try{localStorage.setItem(keyOf(IDX.cur),JSON.stringify(S));localStorage.setItem(IDX_K,JSON.stringify(IDX));setSync('Sauvegardé dans ce navigateur')}catch(e){setSync('Sauvegarde impossible : mémoire du navigateur pleine ?')}
 }
 
@@ -177,7 +186,8 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,r
 function micUI(on){const b=$('#micB');b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);b.textContent=on?'■ Arrêter':'🎤 Dicter';
   $('#sayT').placeholder=on?'J\'écoute… parlez maintenant.':`Que fait ${C().name} ?`}
 function stopMic(){if(rec){try{rec.stop()}catch(e){}}}
-function abortMic(){if(rec){rec.onresult=null;try{rec.abort()}catch(e){}}}
+function abortMic(){if(rec){rec.onresult=null;try{rec.abort()}catch(e){}}if(DIC&&dicOn){dicOn=false;DIC.stop().catch(()=>{})}}
+let DIC=null,dicOn=false;
 function startMic(){if(busy||rec)return;stopSpeak();
   try{rec=new SR()}catch(e){rec=null;return}
   rec.lang='fr-FR';rec.interimResults=true;rec.continuous=!SET.autoSend;rec.maxAlternatives=1;
@@ -186,7 +196,17 @@ function startMic(){if(busy||rec)return;stopSpeak();
   rec.onerror=e=>{const m={'not-allowed':'Micro refusé. Autorisez le micro pour ce site dans les réglages du navigateur.','service-not-allowed':'Micro refusé. Autorisez le micro pour ce site dans les réglages du navigateur.','no-speech':'Je n\'ai rien entendu. Touchez « Dicter » et parlez.','audio-capture':'Aucun micro trouvé sur cet appareil.','network':'La dictée a besoin d\'une connexion Internet.'}[e.error];if(e.error!=='aborted')$('#aiNote').textContent=m||'Dictée interrompue. Réessayez.'};
   rec.onend=()=>{rec=null;micUI(false);if(SET.autoSend&&recSaid&&!busy)send($('#sayT').value)};
   try{rec.start();micUI(true)}catch(e){rec=null;micUI(false)}}
-if(SR){$('#micB').hidden=false;$('#micB').onclick=()=>rec?stopMic():startMic()}else $('#aTog').hidden=true;
+if(ART){$('#aTog').hidden=true;
+  /* dans claude.ai, le micro passe par la dictée de Claude (capacité « dictation ») */
+  if(window.claude&&window.claude.use)window.claude.use('dictation').then(d=>{if(!d)return;DIC=d;$('#micB').hidden=false;$('#aTog').hidden=false;
+    const show=extra=>{$('#sayT').value=[recBase,recSaid,extra].filter(Boolean).join(' ')};
+    d.onPartial(({text})=>show(text));
+    d.onFinal(({text})=>{recSaid=[recSaid,text].filter(Boolean).join(' ');show('')});
+    d.onState(({state})=>{const on=state==='listening';micUI(on);if(on){dicOn=true;return}
+      if(dicOn){dicOn=false;if(SET.autoSend&&recSaid&&!busy)send($('#sayT').value)}})}).catch(()=>{});
+  $('#micB').onclick=()=>{if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{});return}if(busy)return;stopSpeak();
+    recBase=$('#sayT').value.trim();recSaid='';DIC.start().catch(e=>{micUI(false);$('#aiNote').textContent=e&&e.code==='not_granted'?'Dictée refusée : vous pouvez toujours écrire.':'Dictée indisponible pour le moment.'})}}
+else if(SR){$('#micB').hidden=false;$('#micB').onclick=()=>rec?stopMic():startMic()}else $('#aTog').hidden=true;
 
 /* jets contre la mort */
 function deathSave(c,nat){
@@ -378,7 +398,7 @@ $('#lfDel').onclick=()=>{S.lore=S.lore.filter(x=>x.id!==loreEdit);save();renderL
 /* ---------- aventure ---------- */
 const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
 let busy=false;
-const getKey=()=>{try{return localStorage.getItem(KEY_K)||''}catch(e){return ''}};
+const getKey=()=>{if(ART)return 'forfait';try{return localStorage.getItem(KEY_K)||''}catch(e){return ''}};
 function renderFeed(){
   const last=S.story.length-1;
   $('#feed').innerHTML=S.story.map((m,i)=>{
@@ -717,15 +737,31 @@ function quietText(){if(S.party.length<2)return '';
   const q=S.party.filter(h=>!h.dead).map(h=>{let n=0;for(let i=S.story.length-1;i>=0;i--){const m=S.story[i];if(m.r==='me'&&m.who===h.name)break;if(m.r==='gm')n++}return[h.name,n]}).filter(([,n])=>n>=3);
   return q.length?`\nHéros EN RETRAIT (réponses du MJ depuis leur dernière action) : ${q.map(([a,n])=>a+' ('+n+')').join(', ')}.`:''}
 let lastCost=null;
+/* artefact claude.ai : le Maître du Jeu passe par le forfait de la personne (capacité « sample ») */
+let smpP=null;const getSample=()=>smpP||(smpP=window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null));
+function jsonOf(t){t=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new SyntaxError('no json');return JSON.parse(t.slice(a,b+1))}
+async function askArt(p){const sample=await getSample();if(!sample)throw {code:'not_granted'};
+  const fmt=`FORMAT DE RÉPONSE OBLIGATOIRE : réponds UNIQUEMENT par un objet JSON valide, sans texte avant ni après et sans bloc de code, qui respecte exactement ce schéma JSON (tous les champs sont requis ; mets des listes vides, "" ou 0 quand rien ne s'applique) :\n${JSON.stringify(SCHEMA)}`;
+  const r=await sample([{role:'user',content:p.system+'\n\n'+fmt+'\n\n'+p.user}],{modelTier:TIER[SET.model]||'default',cache:false,
+    onText:({text})=>{const n=partialNarr(text);const lt=$('#liveT');if(n&&lt)lt.innerHTML=md(n)}});
+  S.usage.turns++;lastCost=null;
+  if(r.truncated)throw {code:'truncated'};
+  return jsonOf(r.text)}
+function artErr(e){const c=e&&e.code;
+  if(c==='not_granted')return "Le Maître du Jeu n'a pas accès à Claude ici. Ouvrez la page sur claude.ai, connecté à votre compte, et acceptez la demande d'autorisation.";
+  if(c==='rate_limited')return "Limite d'utilisation de votre forfait atteinte pour le moment. Réessayez un peu plus tard.";
+  if(c==='truncated')return 'Réponse trop longue, coupée. Réessayez.';
+  return 'Le Maître du Jeu n\'a pas pu répondre. Réessayez.'}
 async function askGM(){
   const key=getKey();
   if(!key){openSet('Ajoutez votre clé API Claude pour réveiller le Maître du Jeu.');renderFeed();return}
   busy=true;$('#aiNote').textContent='';showRetry(false);renderFeed();$('#live').scrollIntoView({block:'start',behavior:'smooth'});
   let o=null,err='';
   try{
+    const p=prompt();
+    if(ART){o=await askArt(p)}else{
     await loadSdk();
     const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
-    const p=prompt();
     const M=MODELS[SET.model];
     const params={
       model:SET.model,max_tokens:16000,
@@ -746,7 +782,8 @@ async function askGM(){
     if(res.stop_reason==='refusal')err='Le Maître du Jeu a refusé de continuer cette scène. Essayez une autre action.';
     else if(res.stop_reason==='max_tokens')err='Réponse trop longue, coupée. Réessayez.';
     else{const t=res.content.filter(b=>b.type==='text').map(b=>b.text).join('');o=JSON.parse(t)}
-  }catch(e){err=e instanceof SyntaxError?'Réponse illisible du Maître du Jeu. Réessayez.':errText(e)}
+    }
+  }catch(e){err=e instanceof SyntaxError?'Réponse illisible du Maître du Jeu. Réessayez.':ART?artErr(e):errText(e)}
   busy=false;
   if(o&&typeof o==='object'&&o.narration){
     const c=o.check;
@@ -768,16 +805,16 @@ function showRetry(on){let b=$('#retryB');if(!b){b=document.createElement('butto
 
 /* réglages */
 const fmt$=n=>(n<0.01?'< 0,01':n.toFixed(2).replace('.',','))+' $';
-$('#mSel').innerHTML=Object.entries(MODELS).map(([id,m])=>`<option value="${id}">${esc(m.n)}</option>`).join('');
+$('#mSel').innerHTML=Object.entries(MODELS).map(([id,m])=>`<option value="${id}">${esc(ART?TIER_N[id]:m.n)}</option>`).join('');
 function renderCamps(){
   $('#camps').innerHTML=IDX.list.slice().sort((a,b)=>b.at-a.at).map(x=>`<li${x.id===IDX.cur?' class="cur"':''}><span>${esc(x.name||'Partie')}<br><small class="muted">${x.id===IDX.cur?'Partie en cours':new Date(x.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small></span>${x.id===IDX.cur?'':`<button data-load="${esc(x.id)}">Reprendre</button><button class="x" data-delc="${esc(x.id)}" aria-label="Supprimer cette partie">✕</button>`}</li>`).join('');
-  $('#useT').textContent=`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
+  $('#useT').textContent=ART?`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu.`:`Cette partie : ${S.usage.turns} tour(s) du Maître du Jeu, environ ${fmt$(S.usage.cost)} (estimation selon les tarifs publics de l'API).`;
 }
 function openSet(msg){$('#gTone').value=S.gm.tone;$('#gDiff').value=S.gm.diff;$('#gLen').value=S.gm.len;$('#gAvoid').value=S.gm.avoid;$('#gExtra').value=S.gm.extra;$('#keyI').value=getKey();$('#mSel').value=SET.model;$('#vChk').checked=SET.voice;$('#sChk').checked=SET.sound;$('#aChk').checked=SET.autoSend;$('#bChk').checked=SET.big;$('#setMsg').textContent=msg||'';renderCamps();$('#setD').showModal()}
 $('#camps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.load){loadCamp(b.dataset.load);$('#setD').close()}
-  if(b.dataset.delc){const id=b.dataset.delc;IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
-function loadCamp(id){let v=null;try{v=JSON.parse(localStorage.getItem(keyOf(id)))}catch(e){}
+  if(b.dataset.delc){const id=b.dataset.delc;delete MEM[id];dbDel(id);IDX.list=IDX.list.filter(x=>x.id!==id);try{localStorage.removeItem(keyOf(id));localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}renderCamps()}});
+function loadCamp(id){let v=readCamp(id);
   if(!v||!(v.party||v.char)){$('#setMsg').textContent='Cette partie est illisible.';return}
   save();IDX.cur=id;S=v;migrate();save();showRetry(false);lastCost=null;updNote();renderAll();go('adv')}
 function newCamp(st){save();const id=Date.now().toString(36);IDX.list.push({id,name:'',at:Date.now()});IDX.cur=id;S=st;save()}
@@ -787,9 +824,9 @@ $('#setOk').onclick=()=>{try{localStorage.setItem(KEY_K,$('#keyI').value.trim())
   S.gm={tone:$('#gTone').value.trim()||'Épique et sombre',diff:$('#gDiff').value,len:$('#gLen').value,avoid:$('#gAvoid').value.trim().slice(0,300),extra:$('#gExtra').value.trim().slice(0,800)};save();
   SET.model=$('#mSel').value;SET.voice=$('#vChk').checked;SET.sound=$('#sChk').checked;SET.autoSend=$('#aChk').checked;SET.big=$('#bChk').checked;document.body.classList.toggle('big',SET.big);saveSet();if(!SET.voice)stopSpeak();$('#setD').close();updNote();if(!S.story.length&&getKey()&&!busy)askGM()};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEY_K)}catch(e){}$('#keyI').value='';$('#setMsg').textContent='Clé effacée.';updNote()};
-$('#expB').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#expB').onclick=()=>{if(ART){const t=JSON.stringify(S);navigator.clipboard.writeText(t).then(()=>{$('#setMsg').textContent='Partie copiée. Collez-la dans un fichier texte pour la garder.'},()=>{$('#setMsg').textContent='Copie refusée par le navigateur.'});return}const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='partie-'+(C().name||'heros').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#impI').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!(v.party||v.char)||!v.story)throw 0;newCamp(v);migrate();save();renderAll();renderCamps();$('#setMsg').textContent='Partie importée comme nouvelle partie.'}catch(x){$('#setMsg').textContent='Fichier de partie non reconnu.'}e.target.value=''};
-function updNote(){$('#aiNote').textContent=getKey()?(lastCost!=null?`Dernier tour : environ ${fmt$(lastCost)} · cette partie : ${fmt$(S.usage.cost)}`:'Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.'):'Ajoutez votre clé API Claude dans les Réglages pour jouer avec le Maître du Jeu.'}
+function updNote(){$('#aiNote').textContent=getKey()?(lastCost!=null&&!ART?`Dernier tour : environ ${fmt$(lastCost)} · cette partie : ${fmt$(S.usage.cost)}`:'Le Maître du Jeu IA répond à vos actions et vous demande des jets de dés.'):'Ajoutez votre clé API Claude dans les Réglages pour jouer avec le Maître du Jeu.'}
 
 /* annuler / nouvelle partie */
 function ask(t,p,fn){$('#dlgT').textContent=t;$('#dlgP').textContent=p;const d=$('#dlg');d.showModal();
@@ -841,7 +878,7 @@ renderAll();
 updNote();save();
 const GUIDE=[
  ['Bienvenue à la table','Vous jouez à Donjons & Dragons avec un Maître du Jeu IA. Il raconte, fait parler les personnages et vous demande des jets de dés. Vous décidez de tout ce que fait votre héros.'],
- ['1. Votre clé Claude','Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
+ [ART?'1. Votre forfait Claude':'1. Votre clé Claude',ART?"Ici, le Maître du Jeu utilise votre forfait Claude : rien à configurer. La première fois, claude.ai vous demande d'autoriser la page à utiliser Claude. Chaque tour compte dans les limites d'utilisation de votre forfait.":'Le Maître du Jeu utilise votre clé API Claude. Créez-la sur console.anthropic.com (Settings, API Keys), puis collez-la dans Réglages. Elle reste dans ce navigateur.'],
  ['2. Jouer un tour',"Écrivez ce que fait votre héros, dites-le avec « 🎤 Dicter », ou touchez une des actions proposées. Quand le Maître du Jeu demande un jet, touchez « Lancer les dés » : c'est l'application qui lance, pas l'IA."],
  ['3. Toute la table','« + Héros » ajoute chaque joueur ; recopiez niveau, PV et CA de sa fiche papier. Pour un tour, choisissez « Qui agit ? », notez ou dictez son action, touchez « Ajouter au tour », puis passez au joueur suivant. « Envoyer » transmet tout au Maître du Jeu. Pour un jet, lancez ici ou tapez le total de vos vrais dés. En combat, l’onglet Combat montre à toute la table le round, le tour en cours, les PV, les états et le plateau.'],
  ['4. Ne rien oublier','Le Journal garde les quêtes, les PNJ et les indices. Les Fiches du monde sont rappelées au Maître du Jeu dès que leur nom revient. Dans Réglages, choisissez le ton, la difficulté et le modèle.']];
@@ -854,5 +891,38 @@ $('#gdNext').onclick=()=>{if(gi<GUIDE.length-1)showGuide(gi+1);else{$('#guideD')
 $('#guideD').addEventListener('close',()=>{SET.guided=true;saveSet()});
 $('#guideB').onclick=()=>{$('#setD').close();openGuide()};
 if(!SET.guided)openGuide();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!ART&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- artefact claude.ai : parties gardées dans le compte de la personne (capacité « db ») ---------- */
+function dbLater(){if(!DB||!dbReady)return;clearTimeout(dbT);dbT=setTimeout(dbSave,1500)}
+function campDoc(v){const c=JSON.parse(JSON.stringify(v)),imgs={};for(const h of c.party||[])if(h.img){imgs[h.name]=h.img;delete h.img}
+  let n=JSON.stringify(c).length;if(n>240000){c.story=c.story.slice(-30);c.rolls=[]}return{c,imgs}}
+async function dbPut(id,v){const{c,imgs}=campDoc(v);await COL.doc('camp-'+id).set(c);
+  const k=JSON.stringify(imgs);if(imgSent[id]!==k){if(Object.keys(imgs).length&&k.length<250000)await COL.doc('img-'+id).set(imgs);else if(!Object.keys(imgs).length)await COL.doc('img-'+id).delete();imgSent[id]=k}}
+async function dbSave(){if(dbBusy){dbAgain=true;return}dbBusy=true;
+  try{await dbPut(IDX.cur,S);await COL.doc('index').set({cur:IDX.cur,list:IDX.list,at:IDX.at||Date.now(),set:SET});setSync('Sauvegardé dans votre compte Claude')}
+  catch(e){setSync(e&&e.code==='quota_exceeded'?'Espace de sauvegarde plein : supprimez une ancienne partie.':'Sauvegarde en ligne impossible pour le moment')}
+  dbBusy=false;if(dbAgain){dbAgain=false;dbSave()}}
+function dbDel(id){if(!COL)return;COL.doc('camp-'+id).delete().catch(()=>{});COL.doc('img-'+id).delete().catch(()=>{});dbLater()}
+async function dbInit(){if(!ART||!window.claude||!window.claude.use)return;
+  try{const[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!user)return;const uid=await user.id();if(!uid)return;
+    DB=db;COL=db.collection('data/users/'+uid);setSync('Connexion à votre compte…');
+    let snap=await COL.doc('index').get();
+    if(!snap.exists&&snap.metadata.fromCache){await new Promise(r=>setTimeout(r,3000));snap=await COL.doc('index').get();if(!snap.exists&&snap.metadata.fromCache){setSync('Sauvegardé sur cet appareil');return}}
+    const r=snap.exists?snap.data():null;
+    if(r&&(r.at||0)>(IDX.at||0)){
+      for(const e of r.list||[]){const cs=await COL.doc('camp-'+e.id).get();if(!cs.exists)continue;const v=JSON.parse(JSON.stringify(cs.data()));
+        const im=await COL.doc('img-'+e.id).get();if(im.exists){const m=im.data();for(const h of v.party||[])if(m[h.name])h.img=m[h.name];imgSent[e.id]=JSON.stringify(m)}
+        MEM[e.id]=v;try{localStorage.setItem(keyOf(e.id),JSON.stringify(v))}catch(x){}}
+      IDX={cur:r.cur,list:(r.list||[]).map(x=>({...x})).filter(x=>MEM[x.id]),at:r.at};if(!IDX.list.length)IDX={cur:'v1',list:[{id:'v1',name:'',at:Date.now()}]};
+      if(!MEM[IDX.cur])IDX.cur=IDX.list[0].id;
+      if(r.set)Object.assign(SET,r.set);saveSet();try{localStorage.setItem(IDX_K,JSON.stringify(IDX))}catch(x){}
+      if(MEM[IDX.cur]){S=JSON.parse(JSON.stringify(MEM[IDX.cur]));migrate()}
+      dbReady=true;lastCost=null;updNote();renderAll();setSync('Parties récupérées de votre compte Claude');return}
+    dbReady=true;
+    if(IDX.at){for(const e of IDX.list){const v=e.id===IDX.cur?S:readCamp(e.id);if(v)await dbPut(e.id,v)}
+      await COL.doc('index').set({cur:IDX.cur,list:IDX.list,at:IDX.at,set:SET});setSync('Sauvegardé dans votre compte Claude')}
+    else setSync('Prêt · sauvegarde dans votre compte Claude')
+  }catch(e){setSync('Sauvegardé sur cet appareil')}}
+booted=true;dbInit();
 }

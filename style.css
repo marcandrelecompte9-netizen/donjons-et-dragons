@@ -384,3 +384,6 @@ nav button.alert::after{content:" ⚔️"}
   .paper .page{box-shadow:none;break-after:page;background:#fff}
   .paper button:not(.bn):not(.pf):not(.num),.paper .hpctl,.paper #itF,.paper #spAddRow,.paper .row:has(#wAdd),.paper .row:has(#cAdd),.paper label.btn,.paper .muted.small{display:none!important}}
 .ptools button{min-height:38px;padding:4px 12px;font-size:15px}
+
+/* deux modes : site avec clé API, ou artefact claude.ai avec le forfait */
+body:not(.art) .artOnly,body.art .apiOnly{display:none!important}
