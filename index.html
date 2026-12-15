@@ -190,18 +190,23 @@
 </section>
 
 <section id="jour" hidden>
-  <div class="grid">
-    <div class="card" style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fiches du monde</h2><button class="pri" id="loreAdd">Nouvelle fiche</button></div>
+  <div class="jbar"><div class="jtabs" id="jTabs" role="tablist" aria-label="Parties du journal"></div>
+    <input id="jQ" type="search" placeholder="🔍 Chercher dans tout le journal (nom, lieu, mot…)" aria-label="Chercher dans le journal"></div>
+  <div id="jRes" class="card" hidden></div>
+  <div class="jp" data-jp="quest"><div class="card">
+    <div class="chips" id="qHero" aria-label="Quêtes de qui ?"></div>
+    <ul class="list" id="l-quest"></ul>
+    <form class="row" data-l="quest"><input placeholder="Nouvelle quête" style="flex:1"><button>Ajouter</button></form>
+    <details class="sub" id="qDoneBox"><summary>Quêtes terminées</summary><ul class="list" id="l-questd"></ul></details></div></div>
+  <div class="jp" data-jp="npc"><div class="card"><ul class="list" id="l-npc"></ul><form class="row" data-l="npc"><input placeholder="Nom : qui est-ce ?" style="flex:1"><button>Ajouter</button></form></div></div>
+  <div class="jp" data-jp="clue"><div class="card"><ul class="list" id="l-clue"></ul><form class="row" data-l="clue"><input placeholder="Nouvel indice" style="flex:1"><button>Ajouter</button></form></div></div>
+  <div class="jp" data-jp="lore"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fiches du monde</h2><button class="pri" id="loreAdd">Nouvelle fiche</button></div>
       <p class="muted">Les faits que le Maître du Jeu ne doit jamais oublier : PNJ, lieux, objets, factions, règles maison. Une fiche lui est rappelée dès que son nom ou un de ses mots-clés revient dans l'histoire. Il en crée aussi lui-même.</p>
-      <ul class="list" id="loreL"></ul></div>
-    <div class="card"><h2>Quêtes</h2><ul class="list" id="l-quest"></ul><form class="row" data-l="quest"><input placeholder="Nouvelle quête" style="flex:1"><button>Ajouter</button></form></div>
-    <div class="card"><h2>Personnages rencontrés</h2><ul class="list" id="l-npc"></ul><form class="row" data-l="npc"><input placeholder="Nom : note" style="flex:1"><button>Ajouter</button></form></div>
-    <div class="card"><h2>Indices</h2><ul class="list" id="l-clue"></ul><form class="row" data-l="clue"><input placeholder="Nouvel indice" style="flex:1"><button>Ajouter</button></form></div>
-    <div class="card"><h2>📜 Chroniques des séances</h2><div id="chronL"></div></div>
-    <div class="card"><h2>🏆 Succès du groupe <span class="muted small" id="achN"></span></h2><ul class="achl" id="achL"></ul></div>
-    <div class="card"><h2>Notes libres</h2><textarea id="jNotes" rows="9" placeholder="Plans, soupçons, cartes griffonnées…"></textarea></div>
-  </div>
-  <p class="muted">Le Maître du Jeu IA ajoute lui-même les nouveaux PNJ, indices et quêtes au fil de l'histoire.</p>
+      <ul class="list" id="loreL"></ul></div></div>
+  <div class="jp" data-jp="chron"><div class="card"><div id="chronL"></div></div></div>
+  <div class="jp" data-jp="ach"><div class="card"><p class="muted" id="achN"></p><ul class="achl" id="achL"></ul></div></div>
+  <div class="jp" data-jp="notes"><div class="card"><textarea id="jNotes" rows="14" placeholder="Plans, soupçons, cartes griffonnées…"></textarea><p class="muted small">Notes privées de la table : le Maître du Jeu ne les lit pas. Pour qu’il retienne un fait, créez une fiche du monde.</p></div></div>
+  <p class="muted small">Le Maître du Jeu ajoute lui-même les nouveaux PNJ, indices, quêtes et fiches au fil de l'histoire. Les nouveautés sont marquées d'un point doré.</p>
 </section>
 <section id="regles" hidden>
   <div class="card rhead">

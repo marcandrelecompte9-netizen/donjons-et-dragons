@@ -416,16 +416,57 @@ $('#cAdd').onclick=()=>{const c=C(),k=$('#cSel').value;if(!c.conds.includes(k)){
 $('#itF').addEventListener('submit',e=>{e.preventDefault();const v=$('#itI').value.trim();if(!v)return;const f=gainItem(C(),v);$('#itI').value='';if(f.length)note(`${C().name} : ${f.join(', ')}.`);save();renderSheet()});
 
 /* ---------- journal ---------- */
+/* ---------- journal : sous-onglets, recherche, nouveautés ---------- */
+const JT=[['quest','🎯 Quêtes'],['npc','👥 PNJ'],['clue','🔎 Indices'],['lore','📚 Fiches'],['chron','📜 Chroniques'],['ach','🏆 Succès'],['notes','✏️ Notes']];
+let qf='',jEdit='';
+const jNew=k=>k==='lore'?S.lore.filter(x=>x.n).length:(S.journal[k]||[]).filter(x=>x.n).length;
+function jBadge(){const n=['quest','npc','clue','lore'].reduce((a,k)=>a+jNew(k),0),b=document.querySelector('nav button[data-t=jour]');if(!b)return;
+  b.innerHTML='Journal'+(n?` <span class="nbadge" aria-label="${n} nouveautés">${n}</span>`:'')}
+function jItem(k,x,i){const raw=x.t;let body;
+  if(jEdit===k+':'+i)return `<li><form class="row jed" data-ed="${k}:${i}" style="flex:1"><input value="${esc(raw)}" style="flex:1" aria-label="Modifier"><button class="pri">OK</button></form></li>`;
+  if(k==='npc'){const m=raw.match(/^([^:]{1,60})\s*:\s*(.*)$/s);body=m?`<b>${esc(m[1])}</b>${m[2]?` <span class="muted">${esc(m[2])}</span>`:''}`:esc(raw)}
+  else body=(x.h?`<span class="qh">${esc(x.h)}</span> `:'')+esc(raw);
+  return `<li class="${x.d?'done':''}${x.n?' new':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${body}${x.n?' <i class="ndot" title="Nouveau"></i>':''}</span><button class="x" data-ed="${k}:${i}" aria-label="Modifier">✎</button><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`}
 function renderJ(){
+  const jt=SET.jt||'quest';
   renderLore();
-  for(const k of ['quest','npc','clue'])
-    $('#l-'+k).innerHTML=S.journal[k].map((x,i)=>`<li class="${x.d?'done':''}">${k==='quest'?`<input type="checkbox" data-q="${i}" ${x.d?'checked':''} aria-label="Terminée">`:''}<span>${x.h?`<span class="qh">${esc(x.h)}</span> `:''}${esc(x.t)}</span><button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button></li>`).join('')||'<li class="muted">Rien pour l\'instant</li>';
+  const Q=S.journal.quest.map((x,i)=>[x,i]),heroes=[...new Set(Q.map(([x])=>x.h).filter(Boolean))];
+  if(qf&&qf!=='-'&&!heroes.includes(qf))qf='';
+  $('#qHero').innerHTML=heroes.length?[['','Toutes'],['-','Groupe'],...heroes.map(h=>[h,h])].map(([v,l])=>`<button data-qf="${esc(v)}" aria-pressed="${qf===v}">${esc(l)}</button>`).join(''):'';
+  const okH=([x])=>!qf||(qf==='-'?!x.h:x.h===qf);
+  const act=Q.filter(([x])=>!x.d).filter(okH),done=Q.filter(([x])=>x.d).filter(okH);
+  $('#l-quest').innerHTML=act.map(([x,i])=>jItem('quest',x,i)).join('')||'<li class="muted">Aucune quête en cours</li>';
+  $('#l-questd').innerHTML=done.map(([x,i])=>jItem('quest',x,i)).join('');$('#qDoneBox').hidden=!done.length;$('#qDoneBox summary').textContent=`Quêtes terminées (${done.length})`;
+  for(const k of ['npc','clue'])$('#l-'+k).innerHTML=S.journal[k].map((x,i)=>[x,i]).reverse().map(([x,i])=>jItem(k,x,i)).join('')||'<li class="muted">Rien pour l\'instant</li>';
   renderAch();renderChron();
   if(document.activeElement!==$('#jNotes'))$('#jNotes').value=S.journal.notes||'';
+  const A=S.ach||{},cnt={quest:S.journal.quest.filter(x=>!x.d).length,npc:S.journal.npc.length,clue:S.journal.clue.length,lore:S.lore.length,chron:(S.chron||[]).length,ach:`${ACH.filter(a=>A[a[0]]).length}/${ACH.length}`,notes:''};
+  $('#jTabs').innerHTML=JT.map(([k,l])=>`<button role="tab" data-jt="${k}" aria-selected="${k===jt}">${l}${cnt[k]!==''&&cnt[k]!==0?` <small>${cnt[k]}</small>`:''}${jNew(k)?'<i class="ndot"></i>':''}</button>`).join('');
+  {const tb=$('#jTabs'),sel=tb.querySelector('[aria-selected=true]');if(sel&&(sel.offsetLeft<tb.scrollLeft||sel.offsetLeft+sel.offsetWidth>tb.scrollLeft+tb.clientWidth))tb.scrollLeft=sel.offsetLeft-12}
+  const q=$('#jQ').value.trim();
+  for(const p of document.querySelectorAll('#jour .jp'))p.hidden=!!q||p.dataset.jp!==jt;
+  $('#jRes').hidden=!q;if(q)jSearch(q);
+  jBadge();
 }
-$('#jour').addEventListener('submit',e=>{e.preventDefault();const f=e.target,i=f.querySelector('input'),v=i.value.trim();if(!v)return;S.journal[f.dataset.l].push({t:v});i.value='';save();renderJ()});
-$('#jour').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const[k,i]=b.dataset.del.split(':');S.journal[k].splice(+i,1);save();renderJ()});
-$('#jour').addEventListener('change',e=>{if(e.target.dataset.q){S.journal.quest[+e.target.dataset.q].d=e.target.checked;save();renderJ()}});
+/* les nouveautés du panneau affiché sont « vues » : le point disparaît au prochain affichage */
+function jSeen(){if($('#jour').hidden)return;const jt=SET.jt||'quest';const L=jt==='lore'?S.lore:S.journal[jt];if(!L||!L.some(x=>x.n))return;for(const x of L)delete x.n;save();jBadge()}
+function jSearch(q){const n=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(),Q=n(q);const hit=t=>n(t).includes(Q);
+  const mark=t=>{const T=String(t),i=n(T).indexOf(Q);return i<0?esc(T):esc(T.slice(0,i))+'<mark>'+esc(T.slice(i,i+q.length))+'</mark>'+esc(T.slice(i+q.length))};
+  const grp=[['🎯 Quêtes',S.journal.quest.filter(x=>hit(x.t)).map(x=>(x.d?'✔ ':'')+mark(x.t))],['👥 PNJ',S.journal.npc.filter(x=>hit(x.t)).map(x=>mark(x.t))],['🔎 Indices',S.journal.clue.filter(x=>hit(x.t)).map(x=>mark(x.t))],
+    ['📚 Fiches',S.lore.filter(c=>hit(c.name+' '+c.keys+' '+c.text)).map(c=>`<b>${mark(c.name)}</b> : ${mark(c.text)}`)],['📜 Chroniques',(S.chron||[]).filter(c=>hit(c.t)).map(c=>{const T=c.t.replace(/\*+/g,''),i=n(T).indexOf(Q);return '… '+mark(T.slice(Math.max(0,i-80),i+120))+' …'})],
+    ['✏️ Notes',hit(S.journal.notes)?S.journal.notes.split(/\n+/).filter(hit).map(mark):[]],['📖 Histoire',S.story.filter(m=>!m.h&&m.r==='gm'&&hit(m.t)).slice(-5).map(m=>{const T=m.t.replace(/\*+/g,''),i=n(T).indexOf(Q);return '… '+mark(T.slice(Math.max(0,i-80),i+120))+' …'})]].filter(g=>g[1].length);
+  $('#jRes').innerHTML=grp.length?grp.map(([t,L])=>`<h3>${t}</h3><ul class="list">${L.map(x=>`<li><span>${x}</span></li>`).join('')}</ul>`).join(''):`<p class="muted">Rien ne correspond à « ${esc(q)} ».</p>`}
+$('#jQ').addEventListener('input',renderJ);
+$('#jTabs').addEventListener('click',e=>{const b=e.target.closest('[data-jt]');if(!b)return;jSeen();SET.jt=b.dataset.jt;saveSet();$('#jQ').value='';jEdit='';renderJ();setTimeout(jSeen,50)});
+$('#qHero').addEventListener('click',e=>{const b=e.target.closest('[data-qf]');if(!b)return;qf=b.dataset.qf;renderJ()});
+$('#jour').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+  if(f.dataset.ed){const[k,i]=f.dataset.ed.split(':'),v=f.querySelector('input').value.trim();if(v&&S.journal[k][+i])S.journal[k][+i].t=v;jEdit='';save();renderJ();return}
+  if(!f.dataset.l)return;const i=f.querySelector('input'),v=i.value.trim();if(!v)return;const it={t:v};if(f.dataset.l==='quest'&&qf&&qf!=='-')it.h=qf;S.journal[f.dataset.l].push(it);i.value='';save();renderJ()});
+$('#jour').addEventListener('click',e=>{const ed=e.target.closest('button[data-ed]');if(ed){jEdit=ed.dataset.ed;renderJ();const inp=$('#jour form.jed input');if(inp){inp.focus();inp.select()}return}
+  const b=e.target.closest('[data-del]');if(!b)return;const[k,i]=b.dataset.del.split(':');const t=S.journal[k][+i];if(!t)return;
+  ask('Supprimer ?',`« ${t.t.slice(0,120)} » sera retiré du journal.`,()=>{S.journal[k].splice(+i,1);save();renderJ()})});
+$('#jour').addEventListener('change',e=>{if(e.target.dataset.q){const q=S.journal.quest[+e.target.dataset.q];q.d=e.target.checked;delete q.n;save();renderJ();if(q.d)toast('🎯 Quête terminée',q.t)}});
+$('#jour').addEventListener('keydown',e=>{if(e.key==='Escape'&&jEdit){jEdit='';renderJ()}});
 $('#jNotes').addEventListener('input',e=>{S.journal.notes=e.target.value;save()});
 
 /* ---------- fiches du monde ---------- */
@@ -439,7 +480,7 @@ const LORE_TYPES=['PNJ','Lieu','Objet','Faction','Règle','Autre'];
 let loreEdit=null;
 function renderLore(){
   const act=new Set(activeLore().map(c=>c.id));
-  $('#loreL').innerHTML=S.lore.length?S.lore.map(c=>`<li class="lore${act.has(c.id)?' on':''}"><span><b>${esc(c.name)}</b> <small class="muted">${esc(c.type||'Autre')}${c.always?' · toujours rappelée':act.has(c.id)?' · rappelée en ce moment':''}${c.by==='gm'?' · par le MJ':''}</small><br>${esc(c.text)}</span><button class="x" data-le="${esc(c.id)}" aria-label="Modifier">Modifier</button></li>`).join(''):'<li class="muted">Aucune fiche. Ajoutez un PNJ, un lieu ou une règle maison que le Maître du Jeu ne doit jamais oublier.</li>';
+  $('#loreL').innerHTML=S.lore.length?S.lore.map(c=>`<li class="lore${act.has(c.id)?' on':''}${c.n?' new':''}"><span><b>${esc(c.name)}</b>${c.n?' <i class="ndot" title="Nouveau"></i>':''} <small class="muted">${esc(c.type||'Autre')}${c.always?' · toujours rappelée':act.has(c.id)?' · rappelée en ce moment':''}${c.by==='gm'?' · par le MJ':''}</small><br>${esc(c.text)}</span><button class="x" data-le="${esc(c.id)}" aria-label="Modifier">Modifier</button></li>`).join(''):'<li class="muted">Aucune fiche. Ajoutez un PNJ, un lieu ou une règle maison que le Maître du Jeu ne doit jamais oublier.</li>';
 }
 function openLore(id){loreEdit=id||null;const c=S.lore.find(x=>x.id===id)||{name:'',type:'PNJ',keys:'',text:'',always:false};
   $('#lfN').value=c.name;$('#lfT').value=c.type||'Autre';$('#lfK').value=c.keys||'';$('#lfX').value=c.text;$('#lfA').checked=!!c.always;$('#lfDel').hidden=!id;$('#loreD').showModal()}
@@ -628,10 +669,10 @@ function applyFx(o){
   for(const h of [].concat(o.heroes||[])){const c=heroBy(h&&h.name)||(S.party.length===1?S.party[0]:null);if(c)heroFx(c,h,fx)}
   for(const lc of [].concat(o.lore_cards||[]))if(lc&&lc.name&&lc.text){const ex=S.lore.find(x=>norm(x.name)===norm(lc.name));
     const d={type:LORE_TYPES.includes(lc.type)?lc.type:'Autre',keys:String(lc.keys||'').slice(0,200),text:String(lc.text).slice(0,1200)};
-    if(ex){if(ex.by==='gm')Object.assign(ex,d)}else{S.lore.push({id:Date.now().toString(36)+S.lore.length,by:'gm',name:String(lc.name).slice(0,80),always:false,...d});fx.push({t:'Fiche du monde : '+lc.name})}}
-  for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t});fx.push({t:'Nouveau PNJ : '+n.name})}}
-  for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl});fx.push({t:'Nouvel indice'})}
-  for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{const qh=heroBy(q.hero);S.journal.quest.push({t:q.title,d:!!q.done,h:qh?qh.name:''});fx.push({t:qh?`Quête personnelle de ${qh.name}`:'Nouvelle quête'})}}
+    if(ex){if(ex.by==='gm')Object.assign(ex,d)}else{S.lore.push({id:Date.now().toString(36)+S.lore.length,by:'gm',n:1,name:String(lc.name).slice(0,80),always:false,...d});fx.push({t:'Fiche du monde : '+lc.name})}}
+  for(const n of [].concat(o.npcs||[]))if(n&&n.name){const t=`${n.name} : ${n.note||''}`;const ex=S.journal.npc.find(x=>x.t.toLowerCase().startsWith(String(n.name).toLowerCase()));if(ex)ex.t=t;else{S.journal.npc.push({t,n:1});fx.push({t:'Nouveau PNJ : '+n.name})}}
+  for(const cl of [].concat(o.clues||[]))if(typeof cl==='string'&&cl&&!S.journal.clue.some(x=>x.t===cl)){S.journal.clue.push({t:cl,n:1});fx.push({t:'Nouvel indice'})}
+  for(const q of [].concat(o.quests||[]))if(q&&q.title){const ex=S.journal.quest.find(x=>x.t.toLowerCase().includes(String(q.title).toLowerCase().slice(0,20)));if(ex){if(q.done&&!ex.d){ex.d=true;fx.push({t:'Quête terminée',c:'pos'})}}else{const qh=heroBy(q.hero);S.journal.quest.push({t:q.title,d:!!q.done,h:qh?qh.name:'',n:1});fx.push({t:qh?`Quête personnelle de ${qh.name}`:'Nouvelle quête'})}}
   if(typeof o.memory==='string'&&o.memory.trim())S.memory=o.memory.trim().slice(0,4000);
   return fx;
 }
@@ -1289,7 +1330,7 @@ $('#pZoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('#pPrint').onclick=()=>window.print();
 addEventListener('resize',fitPaper);
 function go(t){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);
-  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper();
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;if(t==='sheet')fitPaper();if(t==='jour'){renderJ();setTimeout(jSeen,50)}else jSeen();
   const hide=stickH();if(t==='adv'){toLast();return}if(scrollY>hide)scrollTo(0,hide)}
 /* les onglets restent visibles en haut de l'écran : seul le titre et les héros défilent */
 function stickH(){const h=document.querySelector('header'),n=h&&h.querySelector('nav');if(!n)return 0;const hide=Math.max(0,h.offsetHeight-n.offsetHeight-3);

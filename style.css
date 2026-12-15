@@ -552,3 +552,27 @@ input:focus,textarea:focus,select:focus{border-color:var(--mist);outline:none;bo
  .hbtn{min-height:36px;padding:4px 10px;font-size:14px}
  .pc{min-width:130px;padding:6px 10px}
 }
+/* journal */
+.jbar{position:sticky;top:var(--navh,56px);z-index:5;background:var(--bg);padding:8px 0 10px;margin:-8px 0 8px;display:grid;gap:8px;box-shadow:0 10px 10px -12px rgba(60,40,15,.35)}
+.jtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.jtabs::-webkit-scrollbar{display:none}
+.jtabs button{flex:none;border-radius:999px;min-height:40px;padding:6px 14px;font-size:15px;position:relative;white-space:nowrap}
+.jtabs button small{font-weight:700;color:var(--mute);margin-left:2px}
+.jtabs button[aria-selected=true]{background:var(--mist);color:var(--bg);border-color:var(--mist);font-weight:700}
+.jtabs button[aria-selected=true] small{color:inherit;opacity:.85}
+.jtabs .ndot{position:absolute;top:4px;right:6px}
+.jp[hidden]{display:none}
+.ndot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#d99a1e;box-shadow:0 0 0 2px color-mix(in srgb,#d99a1e 30%,transparent);vertical-align:middle}
+.list li.new{background:color-mix(in srgb,var(--gold) 9%,transparent)}
+.nbadge{display:inline-grid;place-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#d99a1e;color:#1f160c;font:700 12px "Alegreya Sans",sans-serif;vertical-align:middle;margin-left:4px}
+#qHero{margin-bottom:8px}
+#qHero:empty{display:none}
+#qHero button{min-height:36px;padding:4px 12px;font-size:14px}
+#qHero button[aria-pressed=true]{background:var(--mistbg);border-color:var(--mist);font-weight:700}
+#qDoneBox[hidden]{display:none}
+#qDoneBox summary{cursor:pointer;color:var(--mute);padding:6px 0}
+#jRes h3{font-size:16px;margin:12px 0 4px;color:light-dark(#5e3a10,#e9c27a)}
+#jRes h3:first-child{margin-top:0}
+mark{background:color-mix(in srgb,var(--gold) 35%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.list .x[data-ed]{font-size:15px}
+.jed input{min-height:40px}
